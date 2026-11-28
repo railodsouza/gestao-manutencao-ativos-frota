@@ -1,7 +1,21 @@
 # 🛠️ SIGMA-Frota | Sistema Integrado de Gestão de Manutenção & Ativos
 
-Arquitetura ponta a ponta de **Engenharia de Confiabilidade Mecânica, Controladoria de Ativos e Governança de Custos de Frota**. O projeto substitui a manutenção reativa e o descontrole de oficinas terceirizadas por um modelo relacional auditável, 
-automações preventivas baseadas em hodômetro/telemetria e um motor rigoroso de auditoria de orçamentos e TCO (*Total Cost of Ownership*).
+Arquitetura ponta a ponta de **Engenharia de Confiabilidade Mecânica, Controladoria de Ativos e Governança de Custos de Frota**. O projeto substitui a manutenção reativa e o descontrole de oficinas terceirizadas por um modelo relacional auditável, automações preventivas baseadas em hodômetro/telemetria e um motor rigoroso de auditoria de orçamentos e TCO (*Total Cost of Ownership*).
+
+<p align="left">
+  <a href="https://github.com/railodsouza/gestao-manutencao-ativos-frota">
+    <img alt="Status" src="https://img.shields.io/badge/Status-Ativo-10B981?style=for-the-badge&logo=check&logoColor=white"/>
+  </a>
+  <a href="https://www.postgresql.org/">
+    <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Normalizado-336791?style=for-the-badge&logo=postgresql&logoColor=white"/>
+  </a>
+  <a href="https://www.python.org/">
+    <img alt="Python" src="https://img.shields.io/badge/Python-Analytics_&_Audit-3776AB?style=for-the-badge&logo=python&logoColor=white"/>
+  </a>
+  <a href="https://streamlit.io/">
+    <img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-Dashboard_Web-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white"/>
+  </a>
+</p>
 
 ---
 
@@ -15,19 +29,20 @@ Em frotas pesadas, a manutenção mal gerida corrói silenciosamente a margem op
 
 ---
 
-### 🏗️ Arquitetura da Solução
+### 🏗️ Arquitetura Integrada da Solução (Modern Data Stack)
 
-1. **Camada de Dados (`sql/`):**
-   * Modelagem relacional normalizada (`ativo_frota`, `plano_preventivo`, `ordem_servico`, `orcamento_pecas_servicos`, `pneu_historico`).
-   * *Views* analíticas prontas para consumo em **Power BI / Looker**, calculando em tempo real **Disponibilidade Mecânica (Uptime)**, **MTBF**, **MTTR**, **CPK de Pneus** e o **Saving de Orçamentos**.
+O ecossistema foi desenhado conectando a operação diária à diretoria executiva:
 
-2. **Camada de Automação & Governança (`apps_script/`):**
-   * **Alertas Preventivos de Hodômetro:** Varredura automática disparando avisos antecipados quando a frota se aproxima do limite de quilometragem para revisões de óleo, freios e suspensão.
-   * **Workflow de Alçadas:** Bloqueio e exigência de aprovação financeira para ordens de serviço externas que excedam os tetos estipulados pela controladoria.
-
-3. **Camada de Inteligência & Auditoria (`python/`):**
-   * Motor de auditoria automatizada de notas fiscais e cotações de peças/serviços, cruzando fornecedores e travando compras de componentes em período de garantia.
-   * Cálculo de **TCO (Total Cost of Ownership)** para tomada de decisão fundamentada sobre o ponto de inflexão econômica e renovação de ativos.
+1. **Camada de Captura & Automação (`apps_script/` & Google Sheets):**
+   * Lançamento ágil de ordens de serviço e cotações na ponta.
+   * Varredura diária disparando alertas preventivos automáticos de hodômetro e travando alçadas de aprovação financeira.
+2. **Camada de Dados Relacional (`sql/` & PostgreSQL):**
+   * Modelagem normalizada imutável (`ativo_frota`, `plano_preventivo`, `ordem_servico`, `orcamento_pecas_servicos`, `pneu_historico`).
+   * *Views* analíticas calculando em tempo real Uptime, MTBF, MTTR, CPK de Pneus e *Saving*.
+3. **Camada de Inteligência (`python/`):**
+   * Motor automatizado de *Three-Way Match*, validação de prazos de garantia e modelagem de TCO.
+4. **Camada Executiva (`dashboard/`):**
+   * Painel interativo em Streamlit conectado diretamente à base analítica para visualização gerencial.
 
 ---
 
@@ -36,15 +51,17 @@ Em frotas pesadas, a manutenção mal gerida corrói silenciosamente a margem op
 ```text
 gestao-manutencao-ativos-frota/
 ├── README.md
+├── requirements.txt
 ├── sql/
 │   ├── 01_schema_manutencao_ddl.sql       # Schema relacional, chaves estrangeiras e restrições
 │   ├── 02_seed_operacao_frota.sql         # Massa de dados operacionais para testes e simulações
 │   └── 03_views_kpi_confiabilidade.sql    # Views analíticas (MTBF, MTTR, Disponibilidade, CPK, Saving)
 ├── apps_script/
 │   └── alertas_preventiva_orcamento.gs    # Gatilho de hodômetro e fluxo de aprovação de alçadas
-└── python/
-    └── auditoria_orcamentos_tco.py        # Motor de auditoria de cotações, garantia e cálculo de TCO
-
+├── python/
+│   └── auditoria_orcamentos_tco.py        # Motor de auditoria de cotações, garantia e cálculo de TCO
+└── dashboard/
+    └── app_manutencao.py                  # Dashboard executivo interativo em Streamlit
 ---
 
 ### 📊 Dicionário de Indicadores (KPIs de Manutenção)
