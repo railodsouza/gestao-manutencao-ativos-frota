@@ -1,0 +1,58 @@
+# 🛠️ SIGMA-Frota | Sistema Integrado de Gestão de Manutenção & Ativos
+
+Arquitetura ponta a ponta de **Engenharia de Confiabilidade Mecânica, Controladoria de Ativos e Governança de Custos de Frota**. O projeto substitui a manutenção reativa e o descontrole de oficinas terceirizadas por um modelo relacional auditável, 
+automações preventivas baseadas em hodômetro/telemetria e um motor rigoroso de auditoria de orçamentos e TCO (*Total Cost of Ownership*).
+
+---
+
+### 🚨 O Desafio Econômico no Transporte Rodoviário
+
+Em frotas pesadas, a manutenção mal gerida corrói silenciosamente a margem operacional:
+
+* **O Custo do "Dia Parado" (*Downtime*):** Cada dia de um conjunto cavalo + carreta parado na oficina custa cerca de **R$ 716 em custos fixos e afundados** (sem gerar receita e consumindo capital).
+* **O Abismo Reativo:** Enquanto uma frota com gestão preventiva gasta entre **R$ 0,30 e R$ 0,50/km**, uma quebra corretiva em rota (socorro emergencial, guincho, transbordo e diária) custa até **5× mais**, destruindo o **OTIF** e o fluxo de caixa.
+* **Cegueira em Orçamentos:** A ausência de cotações comparativas obrigatórias (*Three-Way Match*) e auditoria de Tempario (Homem-Hora) abre espaço para sobrepreço em oficinas terceiras e perda de prazos de **garantia de peças**.
+
+---
+
+### 🏗️ Arquitetura da Solução
+
+1. **Camada de Dados (`sql/`):**
+   * Modelagem relacional normalizada (`ativo_frota`, `plano_preventivo`, `ordem_servico`, `orcamento_pecas_servicos`, `pneu_historico`).
+   * *Views* analíticas prontas para consumo em **Power BI / Looker**, calculando em tempo real **Disponibilidade Mecânica (Uptime)**, **MTBF**, **MTTR**, **CPK de Pneus** e o **Saving de Orçamentos**.
+
+2. **Camada de Automação & Governança (`apps_script/`):**
+   * **Alertas Preventivos de Hodômetro:** Varredura automática disparando avisos antecipados quando a frota se aproxima do limite de quilometragem para revisões de óleo, freios e suspensão.
+   * **Workflow de Alçadas:** Bloqueio e exigência de aprovação financeira para ordens de serviço externas que excedam os tetos estipulados pela controladoria.
+
+3. **Camada de Inteligência & Auditoria (`python/`):**
+   * Motor de auditoria automatizada de notas fiscais e cotações de peças/serviços, cruzando fornecedores e travando compras de componentes em período de garantia.
+   * Cálculo de **TCO (Total Cost of Ownership)** para tomada de decisão fundamentada sobre o ponto de inflexão econômica e renovação de ativos.
+
+---
+
+### 📂 Estrutura do Repositório
+
+```text
+gestao-manutencao-ativos-frota/
+├── README.md
+├── sql/
+│   ├── 01_schema_manutencao_ddl.sql       # Schema relacional, chaves estrangeiras e restrições
+│   ├── 02_seed_operacao_frota.sql         # Massa de dados operacionais para testes e simulações
+│   └── 03_views_kpi_confiabilidade.sql    # Views analíticas (MTBF, MTTR, Disponibilidade, CPK, Saving)
+├── apps_script/
+│   └── alertas_preventiva_orcamento.gs    # Gatilho de hodômetro e fluxo de aprovação de alçadas
+└── python/
+    └── auditoria_orcamentos_tco.py        # Motor de auditoria de cotações, garantia e cálculo de TCO
+
+---
+
+### 📊 Dicionário de Indicadores (KPIs de Manutenção)
+
+| Indicador | Regra de Negócio & Fórmula | Meta de Classe Mundial | Impacto no Negócio |
+| :--- | :--- | :--- | :--- |
+| **Disponibilidade Mecânica** | (Horas Totais − Horas Parado) ÷ Horas Totais × 100 | ≥ 95% | Assegura capacidade instalada para atender a malha sem recorrer a fretes terceirizados de alto custo. |
+| **MTBF** *(Tempo Médio Entre Falhas)* | KM Total Rodado ÷ Nº de Falhas em Rota | > 45.000 km | Mensura a confiabilidade estrutural da frota e a eficácia da manutenção preventiva. |
+| **MTTR** *(Tempo Médio Para Reparo)* | Horas Totais de Reparo ÷ Nº de Ocorrências | < 6 horas | Avalia a agilidade da oficina, disponibilidade de peças críticas e eficiência da mão de obra. |
+| **PMC** *(Preventive Maintenance Compliance)* | Revisões Realizadas no Prazo ÷ Total Planejado × 100 | ≥ 90% | Inverte a curva de custos operacionais, eliminando surpresas e socorros rodoviários. |
+| **CPK de Manutenção & Pneus** | (Peças + Mão de Obra + Pneus + Socorros) ÷ KM Rodado | Benchmark por frota | Alimenta diretamente o modelo de formação de preço de frete e margem de contribuição. |
