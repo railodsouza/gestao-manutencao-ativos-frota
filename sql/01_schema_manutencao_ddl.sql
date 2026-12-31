@@ -79,6 +79,12 @@ CREATE TABLE manutencao.segmento_transporte (
     meta_pmc_pct                 NUMERIC(5,2) NOT NULL,
     tolerancia_desvio_orcamento_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
     horas_operacao_dia           NUMERIC(4,1) NOT NULL DEFAULT 24,
+    -- Meta de CPK (custo de pneu por unidade de uso) do segmento, em
+    -- R$/km e em R$/hora: as duas porque um mesmo segmento mistura
+    -- veiculo em km com empilhadeira em horas, e CPK de unidades
+    -- diferentes nao e comparavel. Ativo em ciclos nao tem pneu.
+    meta_cpk_reais_por_km        NUMERIC(10,4) NOT NULL,
+    meta_cpk_reais_por_hora      NUMERIC(10,4) NOT NULL,
     exige_licenca_especial       BOOLEAN NOT NULL DEFAULT FALSE,
     observacao                   TEXT,
 
@@ -91,62 +97,65 @@ CREATE TABLE manutencao.segmento_transporte (
     CONSTRAINT ck_seg_tolerancia_desvio
         CHECK (tolerancia_desvio_orcamento_pct BETWEEN 0 AND 100),
     CONSTRAINT ck_seg_horas_operacao
-        CHECK (horas_operacao_dia > 0 AND horas_operacao_dia <= 24)
+        CHECK (horas_operacao_dia > 0 AND horas_operacao_dia <= 24),
+    CONSTRAINT ck_seg_meta_cpk
+        CHECK (meta_cpk_reais_por_km > 0 AND meta_cpk_reais_por_hora > 0)
 );
 
 INSERT INTO manutencao.segmento_transporte
     (codigo_segmento, nome, descricao, unidade_uso_predominante,
      meta_disponibilidade_pct, meta_pmc_pct,
      tolerancia_desvio_orcamento_pct, horas_operacao_dia,
+     meta_cpk_reais_por_km, meta_cpk_reais_por_hora,
      exige_licenca_especial, observacao)
 VALUES
     ('carga_geral', 'Carga geral',
      'Carga seca paletizada ou solta em bau, sider ou grade baixa.',
-     'km', 92.00, 90.00, 3.00, 24, FALSE,
+     'km', 92.00, 90.00, 3.00, 24, 0.0900, 0.8500, FALSE,
      'Segmento base: metas e tolerancias de referencia.'),
     ('fracionado', 'Fracionado',
      'Coleta e distribuicao de volumes de varios embarcadores, com muitas paradas.',
-     'km', 93.00, 92.00, 3.00, 18, FALSE,
+     'km', 93.00, 92.00, 3.00, 18, 0.0600, 0.8500, FALSE,
      'Uso intenso de freios e embreagem pelo anda-e-para urbano.'),
     ('granel_solido', 'Granel solido',
      'Graos, minerio, cimento e similares em cacamba, graneleiro ou silo.',
-     'km', 90.00, 88.00, 4.00, 24, FALSE,
+     'km', 90.00, 88.00, 4.00, 24, 0.1000, 0.8500, FALSE,
      'Poeira e sobrecarga aceleram desgaste de suspensao e lonas.'),
     ('granel_liquido_combustiveis', 'Granel liquido e combustiveis',
      'Tanques de combustiveis e liquidos a granel, com descarga por bomba.',
-     'km', 94.00, 95.00, 2.00, 24, TRUE,
+     'km', 94.00, 95.00, 2.00, 24, 0.1000, 0.8500, TRUE,
      'Exige licencas ambientais e de produtos perigosos; bomba e tomada de forca contam horas.'),
     ('refrigerado', 'Refrigerado',
      'Carga termossensivel em bau frigorifico com unidade de refrigeracao.',
-     'horas', 95.00, 95.00, 2.00, 24, FALSE,
+     'horas', 95.00, 95.00, 2.00, 24, 0.0750, 0.8500, FALSE,
      'A unidade de refrigeracao trabalha por horas, mesmo com o veiculo parado.'),
     ('conteiner', 'Conteiner',
      'Transporte de conteineres entre porto, terminal e cliente.',
-     'km', 91.00, 90.00, 3.00, 20, FALSE,
+     'km', 91.00, 90.00, 3.00, 20, 0.1200, 0.8500, FALSE,
      'Filas em terminal inflam o tempo parado sem rodar km.'),
     ('carga_perigosa', 'Carga perigosa',
      'Produtos classificados (quimicos, gases, inflamaveis) fora do granel de combustiveis.',
-     'km', 95.00, 97.00, 1.00, 24, TRUE,
+     'km', 95.00, 97.00, 1.00, 24, 0.1000, 0.8500, TRUE,
      'Tolerancia minima: desvio e preventiva vencida viram risco regulatorio.'),
     ('veiculos_cegonha', 'Veiculos (cegonha)',
      'Transporte de veiculos novos e usados em plataformas cegonha.',
-     'km', 92.00, 90.00, 3.00, 20, FALSE,
+     'km', 92.00, 90.00, 3.00, 20, 0.0900, 0.8500, FALSE,
      'Hidraulica da plataforma e rampas pedem plano proprio por ciclos.'),
     ('mudancas', 'Mudancas',
      'Mudancas residenciais e comerciais, com equipe de carga e descarga.',
-     'km', 90.00, 85.00, 5.00, 12, FALSE,
+     'km', 90.00, 85.00, 5.00, 12, 0.0600, 0.8500, FALSE,
      'Jornada diurna e sazonalidade alta; meta de PMC mais flexivel.'),
     ('ecommerce_last_mile', 'E-commerce / last mile',
      'Entrega urbana de pacotes com vans e utilitarios, muitas paradas por rota.',
-     'km', 94.00, 92.00, 3.00, 14, FALSE,
+     'km', 94.00, 92.00, 3.00, 14, 0.0500, 0.8500, FALSE,
      'Disponibilidade diaria manda: veiculo parado perde a rota do dia.'),
     ('frota_propria', 'Frota propria',
      'Frota de embarcador ou industria para a propria operacao.',
-     'km', 93.00, 90.00, 3.00, 16, FALSE,
+     'km', 93.00, 90.00, 3.00, 16, 0.0600, 0.8500, FALSE,
      'Custo interno comparado ao frete de mercado via TCO.'),
     ('tac_agregado', 'TAC / agregado',
      'Transportador autonomo ou agregado com veiculo proprio a servico da operacao.',
-     'km', 90.00, 85.00, 5.00, 24, FALSE,
+     'km', 90.00, 85.00, 5.00, 24, 0.1000, 0.8500, FALSE,
      'Manutencao e do proprietario; a gestao acompanha disponibilidade e conformidade.');
 
 -- ---------------------------------------------------------------------

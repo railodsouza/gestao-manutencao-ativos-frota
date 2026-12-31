@@ -51,7 +51,13 @@ SELECT json_build_object(
             WHERE flag_desvio AND NOT dentro_tolerancia_segmento),
       'saving_total_reais',
           (SELECT round(sum(saving_reais), 2)
-             FROM manutencao.vw_auditoria_orcamentos)
+             FROM manutencao.vw_auditoria_orcamentos),
+      'alertas_preditivos',
+          (SELECT count(*) FROM manutencao.vw_alertas_preditivos),
+      'alertas_criticos',
+          (SELECT count(*) FROM manutencao.vw_alertas_preditivos
+            WHERE severidade = 'critica'),
+      'gerado_em', CURRENT_DATE
   )),
   'segmentos', (SELECT coalesce(json_agg(row_to_json(s)
                         ORDER BY s.segmento), '[]'::json)
@@ -65,7 +71,9 @@ SELECT json_build_object(
         'meta_disponibilidade', meta_disponibilidade_pct,
         'meta_pmc', meta_pmc_pct,
         'tolerancia_desvio', tolerancia_desvio_orcamento_pct,
-        'horas_operacao_dia', horas_operacao_dia)
+        'horas_operacao_dia', horas_operacao_dia,
+        'meta_cpk_km', meta_cpk_reais_por_km,
+        'meta_cpk_hora', meta_cpk_reais_por_hora)
         ORDER BY nome), '[]'::json)
       FROM manutencao.segmento_transporte),
   'piores_disponibilidade', (SELECT coalesce(json_agg(row_to_json(d)), '[]'::json)
@@ -73,7 +81,22 @@ SELECT json_build_object(
                    percentual_disponibilidade, meta_disponibilidade_pct,
                    total_horas_parado
               FROM manutencao.vw_disponibilidade_ativo
-             ORDER BY percentual_disponibilidade ASC LIMIT 8) d)
+             ORDER BY percentual_disponibilidade ASC LIMIT 8) d),
+  'alertas', (SELECT coalesce(json_agg(row_to_json(a)), '[]'::json)
+      FROM (SELECT al.*, seg.nome AS segmento
+              FROM manutencao.vw_alertas_preditivos al
+              JOIN manutencao.segmento_transporte seg
+                ON seg.codigo_segmento = al.segmento_codigo
+             ORDER BY al.prioridade,
+                      al.dias_para_vencer NULLS LAST,
+                      al.variacao_mtbf_pct NULLS LAST,
+                      al.excesso_cpk_pct DESC NULLS LAST,
+                      al.codigo_ativo) a),
+  'comparativo_geral', (SELECT row_to_json(c)
+      FROM manutencao.vw_comparativo_periodo_geral c),
+  'comparativo_segmentos', (SELECT coalesce(json_agg(row_to_json(c)
+                        ORDER BY c.segmento), '[]'::json)
+      FROM manutencao.vw_comparativo_periodo_segmento c)
 );
 """
 

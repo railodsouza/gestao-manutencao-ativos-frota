@@ -79,10 +79,26 @@ class ParametrosSegmento:
     tolerancia_desvio_orcamento_pct: Decimal
     horas_operacao_dia: Decimal
     exige_licenca_especial: bool = False
+    # Meta de CPK do segmento em R$/km e R$/hora (espelho de
+    # meta_cpk_reais_por_km / meta_cpk_reais_por_hora no SQL): as duas
+    # porque um mesmo segmento mistura veiculo em km com
+    # empilhadeira em horas. Ativo em ciclos nao tem pneu.
+    meta_cpk_reais_por_km: Decimal = Decimal("0.1000")
+    meta_cpk_reais_por_hora: Decimal = Decimal("0.8500")
+
+    def meta_cpk(self, unidade_uso: str) -> Optional[Decimal]:
+        """Meta de CPK do segmento para a unidade; None em ciclos."""
+        _validar_unidade(unidade_uso)
+        if unidade_uso == "km":
+            return self.meta_cpk_reais_por_km
+        if unidade_uso == "horas":
+            return self.meta_cpk_reais_por_hora
+        return None
 
 
 def _segmento(codigo, nome, unidade, meta_disp, meta_pmc, tolerancia,
-              horas_dia, licenca=False):
+              horas_dia, licenca=False, meta_cpk_km="0.1000",
+              meta_cpk_hora="0.8500"):
     return ParametrosSegmento(
         codigo=codigo, nome=nome, unidade_uso_predominante=unidade,
         meta_disponibilidade_pct=Decimal(meta_disp),
@@ -90,26 +106,28 @@ def _segmento(codigo, nome, unidade, meta_disp, meta_pmc, tolerancia,
         tolerancia_desvio_orcamento_pct=Decimal(tolerancia),
         horas_operacao_dia=Decimal(horas_dia),
         exige_licenca_especial=licenca,
+        meta_cpk_reais_por_km=Decimal(meta_cpk_km),
+        meta_cpk_reais_por_hora=Decimal(meta_cpk_hora),
     )
 
 
 SEGMENTOS: Mapping[str, ParametrosSegmento] = {
     s.codigo: s
     for s in (
-        _segmento("carga_geral", "Carga geral", "km", "92", "90", "3", "24"),
-        _segmento("fracionado", "Fracionado", "km", "93", "92", "3", "18"),
-        _segmento("granel_solido", "Granel solido", "km", "90", "88", "4", "24"),
+        _segmento("carga_geral", "Carga geral", "km", "92", "90", "3", "24", meta_cpk_km="0.0900"),
+        _segmento("fracionado", "Fracionado", "km", "93", "92", "3", "18", meta_cpk_km="0.0600"),
+        _segmento("granel_solido", "Granel solido", "km", "90", "88", "4", "24", meta_cpk_km="0.1000"),
         _segmento("granel_liquido_combustiveis", "Granel liquido e combustiveis",
-                  "km", "94", "95", "2", "24", licenca=True),
-        _segmento("refrigerado", "Refrigerado", "horas", "95", "95", "2", "24"),
-        _segmento("conteiner", "Conteiner", "km", "91", "90", "3", "20"),
+                  "km", "94", "95", "2", "24", licenca=True, meta_cpk_km="0.1000"),
+        _segmento("refrigerado", "Refrigerado", "horas", "95", "95", "2", "24", meta_cpk_km="0.0750"),
+        _segmento("conteiner", "Conteiner", "km", "91", "90", "3", "20", meta_cpk_km="0.1200"),
         _segmento("carga_perigosa", "Carga perigosa", "km", "95", "97", "1", "24",
-                  licenca=True),
-        _segmento("veiculos_cegonha", "Veiculos (cegonha)", "km", "92", "90", "3", "20"),
-        _segmento("mudancas", "Mudancas", "km", "90", "85", "5", "12"),
-        _segmento("ecommerce_last_mile", "E-commerce / last mile", "km", "94", "92", "3", "14"),
-        _segmento("frota_propria", "Frota propria", "km", "93", "90", "3", "16"),
-        _segmento("tac_agregado", "TAC / agregado", "km", "90", "85", "5", "24"),
+                  licenca=True, meta_cpk_km="0.1000"),
+        _segmento("veiculos_cegonha", "Veiculos (cegonha)", "km", "92", "90", "3", "20", meta_cpk_km="0.0900"),
+        _segmento("mudancas", "Mudancas", "km", "90", "85", "5", "12", meta_cpk_km="0.0600"),
+        _segmento("ecommerce_last_mile", "E-commerce / last mile", "km", "94", "92", "3", "14", meta_cpk_km="0.0500"),
+        _segmento("frota_propria", "Frota propria", "km", "93", "90", "3", "16", meta_cpk_km="0.0600"),
+        _segmento("tac_agregado", "TAC / agregado", "km", "90", "85", "5", "24", meta_cpk_km="0.1000"),
     )
 }
 

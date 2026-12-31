@@ -10,6 +10,7 @@
 próprio:
 
 - [Visão geral](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#visao-geral)
+- [Alertas preditivos](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#alertas-preditivos)
 - [Por segmento e tipo de ativo](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#segmentos-tipos)
 - [Simuladores (TCO e auditoria)](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#simuladores)
 - [Metodologia](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#metodologia)
@@ -21,6 +22,12 @@ implemento, empilhadeira, gerador, unidade de refrigeração, van,
 utilitário) e unidade de uso genérica (km, horas ou ciclos). KPIs de
 confiabilidade (disponibilidade, MTBF, MTTR, PMC, CPK e auditoria de
 orçamentos) são calculados em views, por ativo, por segmento e por tipo.
+Sobre a mesma base, o **alerta preditivo** projeta a próxima preventiva
+pelo uso médio diário, sinaliza MTBF em queda entre períodos e CPK acima
+da meta do segmento, em lista ordenada por urgência; e o **comparativo
+de período e meta** confronta os últimos 30 dias com os 30 anteriores e
+o realizado com a meta de cada segmento, com variação em pontos
+percentuais e semáforo.
 O motor em Python (somente biblioteca padrão) faz auditoria de cotações,
 garantia e TCO parametrizáveis por segmento e tipo, e o Apps Script alerta
 preventivas e aplica alçadas de aprovação.
@@ -45,6 +52,8 @@ com o dia da consulta, porque as datas são relativas):
 | PMC geral | 77,78% |
 | Desvios de orçamento | 34 de 63 acima da menor cotação, 21 fora da tolerância do segmento |
 | Saving líquido da auditoria | -R$ 3.726,20 (negativo = sobrepreço) |
+| Alertas preditivos | 22 (9 preventivas vencidas, 2 MTBF em queda, 8 CPK acima da meta, 3 preventivas próximas) |
+| Comparativo geral (30d x 30d anteriores) | Disponibilidade 95,58% x 97,10% (-1,52 p.p., amarelo); PMC 71,43% x 79,49% (-8,06 p.p., vermelho) |
 
 ## Estrutura
 
@@ -59,10 +68,12 @@ gestao-manutencao-ativos-frota/
 |   `-- 03_views_kpi_confiabilidade.sql # views de KPI por ativo/segmento/tipo
 |-- python/
 |   |-- auditoria_orcamentos_tco.py     # auditoria, garantia, TCO, metas
+|   |-- preditivo_comparativo.py        # alerta preditivo e comparativo
 |   |-- gerar_seed.py                   # gera o seed (semente fixa 42)
 |   `-- gerar_dashboard.py              # exporta views p/ dashboard e painel
 |-- tests/
 |   |-- test_auditoria_tco.py           # unittest (stdlib)
+|   |-- test_preditivo_comparativo.py   # alerta preditivo e comparativo
 |   `-- test_segmentos_tipos_unidades.py # segmentos, tipos, km/horas/ciclos
 |-- docs/
 |   |-- index.html                      # dashboard estático (GitHub Pages)
@@ -81,20 +92,26 @@ Parâmetros em `manutencao.segmento_transporte` (SQL) e em `SEGMENTOS`
 (`horas_operacao_dia x 30`); a tolerância define quando um desvio de
 orçamento vira alerta.
 
-| Segmento | Unidade predominante | Meta disponibilidade | Meta PMC | Tolerância desvio | Jornada (h/dia) | Licença especial |
-| --- | --- | --- | --- | --- | --- | --- |
-| Carga geral | km | 92% | 90% | 3% | 24 | não |
-| Fracionado | km | 93% | 92% | 3% | 18 | não |
-| Granel sólido | km | 90% | 88% | 4% | 24 | não |
-| Granel líquido e combustíveis | km | 94% | 95% | 2% | 24 | sim |
-| Refrigerado | horas | 95% | 95% | 2% | 24 | não |
-| Contêiner | km | 91% | 90% | 3% | 20 | não |
-| Carga perigosa | km | 95% | 97% | 1% | 24 | sim |
-| Veículos (cegonha) | km | 92% | 90% | 3% | 20 | não |
-| Mudanças | km | 90% | 85% | 5% | 12 | não |
-| E-commerce / last mile | km | 94% | 92% | 3% | 14 | não |
-| Frota própria | km | 93% | 90% | 3% | 16 | não |
-| TAC / agregado | km | 90% | 85% | 5% | 24 | não |
+| Segmento | Unidade predominante | Meta disponibilidade | Meta PMC | Tolerância desvio | Jornada (h/dia) | Meta CPK (R$/km) | Meta CPK (R$/hora) | Licença especial |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Carga geral | km | 92% | 90% | 3% | 24 | 0,0900 | 0,8500 | não |
+| Fracionado | km | 93% | 92% | 3% | 18 | 0,0600 | 0,8500 | não |
+| Granel sólido | km | 90% | 88% | 4% | 24 | 0,1000 | 0,8500 | não |
+| Granel líquido e combustíveis | km | 94% | 95% | 2% | 24 | 0,1000 | 0,8500 | sim |
+| Refrigerado | horas | 95% | 95% | 2% | 24 | 0,0750 | 0,8500 | não |
+| Contêiner | km | 91% | 90% | 3% | 20 | 0,1200 | 0,8500 | não |
+| Carga perigosa | km | 95% | 97% | 1% | 24 | 0,1000 | 0,8500 | sim |
+| Veículos (cegonha) | km | 92% | 90% | 3% | 20 | 0,0900 | 0,8500 | não |
+| Mudanças | km | 90% | 85% | 5% | 12 | 0,0600 | 0,8500 | não |
+| E-commerce / last mile | km | 94% | 92% | 3% | 14 | 0,0500 | 0,8500 | não |
+| Frota própria | km | 93% | 90% | 3% | 16 | 0,0600 | 0,8500 | não |
+| TAC / agregado | km | 90% | 85% | 5% | 24 | 0,1000 | 0,8500 | não |
+
+A meta de CPK existe nas duas unidades porque um mesmo segmento mistura
+veículo em km com empilhadeira em horas, e CPK de unidades diferentes
+não é comparável; ativo em ciclos não tem pneu e não entra no alerta de
+CPK. Como as demais metas, são pontos de partida de portfólio, não
+benchmarks de mercado.
 
 ## Tipos de ativo
 
@@ -202,6 +219,12 @@ psql -c "SELECT * FROM manutencao.vw_pmc;"
 psql -c "SELECT * FROM manutencao.vw_auditoria_orcamentos;"
 psql -c "SELECT * FROM manutencao.vw_cpk_pneus;"
 psql -c "SELECT * FROM manutencao.vw_tco_manutencao_ativo;"
+psql -c "SELECT * FROM manutencao.vw_alertas_preditivos
+          ORDER BY prioridade, dias_para_vencer NULLS LAST,
+                   variacao_mtbf_pct NULLS LAST,
+                   excesso_cpk_pct DESC NULLS LAST, codigo_ativo;"
+psql -c "SELECT * FROM manutencao.vw_comparativo_periodo_segmento;"
+psql -c "SELECT * FROM manutencao.vw_comparativo_periodo_geral;"
 ```
 
 Ou de uma vez, com as variáveis padrão do libpq
@@ -231,12 +254,61 @@ python python/gerar_dashboard.py   # injeta JSON em docs/index.html e painel
 | Auditoria / saving | `vw_auditoria_orcamentos` | Compara o aprovado com a **menor** cotação. `saving = (menor - aprovado) x quantidade` (negativo = sobrepreço). `desvio_percentual` e `dentro_tolerancia_segmento` aplicam a tolerância do segmento; `flag_desvio` mantém a regra estrita. |
 | CPK de pneus | `vw_cpk_pneus` | `(custo_aquisicao + custo_recapagens) / uso_acumulado`, em R$/km ou R$/hora conforme o pneu, com desgaste de sulco em %. NULL com uso = 0. |
 | TCO de manutenção | `vw_tco_manutencao_ativo` | Custo aprovado em OS não canceladas de 90 dias dividido pelo uso rodado estimado na janela (uso atual - menor uso de abertura de OS). Aproximação sem telemetria; NULL quando não dá para estimar. |
+| Uso médio diário | `vw_uso_medio_diario_ativo` | (Uso atual - menor uso de abertura de OS não cancelada dos últimos 90 dias, na unidade principal) / dias decorridos desde essa OS (mínimo 1 dia). Em horas, limitado a 24 h/dia. NULL sem OS na janela ou sem avanço de contador. |
+| Próxima preventiva projetada | `vw_proxima_preventiva_ativo` | Por ativo e plano aplicável, da última execução executada: vencimento por uso = uso executado + intervalo de uso, convertido em data pelo uso médio diário (só quando a unidade do plano é a unidade principal do ativo); vencimento por dias = data executada + intervalo em dias. Vale o primeiro (`criterio_vencimento`). Plano sem execução anterior fica sem projeção. |
+| MTBF por período | `vw_mtbf_periodos_ativo` | MTBF dos últimos 30 dias e dos 30 dias anteriores, média dos intervalos de uso entre falhas corretivas concluídas em cada janela, com a variação percentual entre os períodos. Sem intervalo medido em um período, o MTBF dele é NULL. |
+| CPK do ativo x meta | `vw_cpk_ativo` | CPK médio dos pneus em uso do ativo, na unidade principal, contra a meta de CPK do segmento para essa unidade, com o excesso percentual. Sem pneu em uso na unidade (ou ativo em ciclos): NULL. |
+| Alertas preditivos | `vw_alertas_preditivos` | Um alerta por ativo e tipo, com severidade e prioridade de urgência (regras na seção seguinte). |
+| Comparativo de período e meta | `vw_comparativo_periodo_segmento`, `vw_comparativo_periodo_geral` | Últimos 30 dias contra os 30 anteriores e realizado atual contra a meta do segmento, variação em pontos percentuais e semáforo (regras na seção seguinte). Disponibilidade é a média dos ativos do segmento em cada janela; PMC do período conta as preventivas com data planejada na janela. |
+
+## Alerta preditivo e comparativo: regras
+
+**Alerta preditivo** (`vw_alertas_preditivos`, espelhado em
+`python/preditivo_comparativo.py`), um alerta por ativo e tipo:
+
+- **Preventiva próxima**: o plano aplicável mais urgente do ativo vence
+  em até 15 dias ou já venceu, pela projeção da view
+  `vw_proxima_preventiva_ativo`. Severidade **crítica** se vencida,
+  **alta** se vence em até 7 dias, **média** entre 8 e 15 dias.
+- **MTBF em queda**: variação do MTBF (últimos 30 dias contra os 30
+  anteriores) de -20% ou mais, com intervalo entre falhas medido nos
+  dois períodos. **Alta** com queda de 50% ou mais, **média** entre 20%
+  e 50%.
+- **CPK acima da meta**: CPK médio do ativo estritamente acima da meta
+  de CPK do segmento para a unidade do ativo. **Alta** com excesso de
+  50% ou mais, **média** abaixo disso.
+
+A lista é ordenada por urgência pela coluna `prioridade`: 1 preventiva
+vencida, 2 preventiva em até 7 dias, 3 alerta alto de MTBF/CPK,
+4 preventiva entre 8 e 15 dias, 5 alerta médio de MTBF/CPK. Dentro da
+prioridade: menor `dias_para_vencer`, maior queda de MTBF e maior
+excesso de CPK primeiro (ORDER BY na seção de como rodar o SQL). No
+snapshot do seed são 22 alertas: 9 preventivas vencidas, 3 preventivas
+próximas, 2 de MTBF em queda (EMP-603, -91,76%, e CM-008, -76,50%) e 8
+de CPK acima da meta (o maior excesso é o CRT-103, +92,17% sobre a meta
+do contêiner).
+
+**Comparativo de período e meta**
+(`vw_comparativo_periodo_segmento` e `vw_comparativo_periodo_geral`):
+período atual (últimos 30 dias) contra o período anterior (30 dias
+antes), variação em **pontos percentuais (p.p.)**, e realizado atual
+contra a meta do segmento. Semáforo contra a meta: **verde** realizado
+na meta ou acima; **amarelo** a menos de 2 p.p. abaixo da meta;
+**vermelho** 2 p.p. ou mais abaixo; **sem_dados** sem base no período.
+Na frota inteira não há meta única (a meta é por segmento), então o
+semáforo geral lê a variação: verde sem queda, amarelo com queda menor
+que 2 p.p., vermelho com queda de 2 p.p. ou mais. No snapshot do seed,
+a frota cai nos dois indicadores (disponibilidade -1,52 p.p., amarelo;
+PMC -8,06 p.p., vermelho), e o detalhe por segmento está na aba
+[Por segmento e tipo de ativo](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#segmentos-tipos)
+do dashboard.
 
 ## Python: auditoria, garantia, TCO e metas
 
 ```bash
 python python/auditoria_orcamentos_tco.py   # exemplo executável
-python -m unittest discover -s tests -v     # suíte de testes (44 testes)
+python python/preditivo_comparativo.py      # exemplo executável
+python -m unittest discover -s tests -v     # suíte de testes (76 testes)
 ```
 
 - `auditar_orcamentos(itens, segmento=None, tolerancia_desvio_pct=None)`:
@@ -259,19 +331,41 @@ python -m unittest discover -s tests -v     # suíte de testes (44 testes)
 - `avaliar_metas_segmento(segmento, disponibilidade_pct, pmc_pct)`:
   compara o realizado com as metas do segmento.
 - `SEGMENTOS` / `TIPOS_ATIVO`: catálogos espelhando as tabelas de
-  referência do SQL.
+  referência do SQL, incluindo a meta de CPK por segmento e unidade
+  (`ParametrosSegmento.meta_cpk(unidade)`; `None` em ciclos).
+
+`python/preditivo_comparativo.py` espelha as regras do alerta preditivo
+e do comparativo em funções puras, sem banco:
+
+- `uso_medio_diario(uso_atual, uso_inicio_janela, dias_janela,
+  unidade_uso)`: estimativa da janela, com teto de 24 h/dia em horas e
+  `None` sem avanço de contador.
+- `projetar_proxima_preventiva(...)`: vencimento por uso projetado pelo
+  uso médio diário contra vencimento por dias; vale o primeiro, com
+  severidade e prioridade do alerta. Sem execução anterior, sem base
+  de projeção.
+- `avaliar_queda_mtbf(mtbf_atual, mtbf_anterior)` e
+  `avaliar_cpk(cpk_medio, segmento, unidade_uso)`: variação/excesso
+  percentual, alerta, severidade e prioridade nos limiares das views.
+- `ordenar_alertas(alertas)`: a ordem de urgência da lista.
+- `comparativo_periodo(atual_pct, anterior_pct, meta_pct=None)`,
+  `semaforo_meta(...)` e `semaforo_variacao(...)`: variação em p.p. e
+  semáforo contra a meta (faixa amarela de 2 p.p.) ou da variação.
 
 Dinheiro usa `Decimal`; nenhuma função imprime ou altera as entradas.
 
 ## Dashboard (GitHub Pages)
 
 `docs/index.html` é um dashboard estático em HTML/CSS/JS puro, sem
-dependência externa ou paga, organizado em quatro abas acessíveis
+dependência externa ou paga, organizado em cinco abas acessíveis
 (navegação por teclado, endereço próprio via hash e layout responsivo):
-**Visão geral** (`#visao-geral`, cartões de KPI e ativos com menor
-disponibilidade), **Por segmento e tipo de ativo** (`#segmentos-tipos`,
-gráficos de disponibilidade e PMC por segmento contra a meta e
-confiabilidade por tipo de ativo), **Simuladores** (`#simuladores`,
+**Visão geral** (`#visao-geral`, cartões de KPI, comparativo geral de
+período e ativos com menor disponibilidade), **Alertas preditivos**
+(`#alertas-preditivos`, lista de alertas ordenada por urgência, com o
+detalhe calculado de cada um), **Por segmento e tipo de ativo**
+(`#segmentos-tipos`, comparativo de período e meta por segmento com
+semáforo, gráficos de disponibilidade e PMC por segmento contra a meta
+e confiabilidade por tipo de ativo), **Simuladores** (`#simuladores`,
 simuladores interativos de TCO e de auditoria de orçamentos, com os
 presets de tolerância/unidade de cada segmento) e **Metodologia**
 (`#metodologia`, fórmulas, premissas e limites). Os dados ficam
@@ -328,6 +422,15 @@ validação de CNPJ e o MTBF por intervalos do ativo 2 (8.000 km).
 - Os parâmetros por segmento (metas, tolerâncias, jornadas) são pontos de
   partida de portfólio, não benchmarks de mercado; calibre com o histórico
   da operação antes de usar como meta contratual.
+- A projeção preditiva usa o uso médio diário estimado das OS, sem
+  telemetria: mudança de rota, sazonalidade ou ativo parado distorcem a
+  data projetada, e plano sem execução anterior não projeta. O alerta de
+  MTBF em queda exige intervalo entre falhas nos dois períodos; com
+  poucas falhas, uma única quebra move o indicador.
+- No comparativo, o PMC por segmento em 30 dias tem poucas preventivas
+  planejadas por janela (no seed, de 1 a 9 por segmento); a variação em
+  p.p. oscila com uma ou duas execuções. A view e o dashboard mostram a
+  quantidade de planejadas ao lado do percentual.
 - O dashboard mostra um snapshot do seed fictício, não dados ao vivo;
   regere com `python/gerar_dashboard.py` após reaplicar o SQL.
 
@@ -354,7 +457,12 @@ um dashboard estático publica o resultado.
 
 **Resultado.** Um recorte executável e testado dessas regras: schema, seed
 reprodutível de cerca de 90 dias com 34 ativos de 12 segmentos e 9 tipos,
-views e 44 testes Python rodando no CI com PostgreSQL real. No snapshot do
+views e 76 testes Python rodando no CI com PostgreSQL real. Sobre a
+mesma base, o alerta preditivo e o comparativo de período e meta
+transformam o KPI em decisão: no snapshot do seed são 22 alertas
+ordenados por urgência e uma frota em queda nos dois indicadores do
+comparativo geral, tudo calculado dos dados fictícios do seed, sem
+número inventado. No snapshot do
 seed, a disponibilidade média é de 95,58% e o PMC geral de 77,78%, e a
 auditoria aponta 21 orçamentos com desvio fora da tolerância do segmento.
 Os dados são fictícios e servem para demonstrar o cálculo, não são
