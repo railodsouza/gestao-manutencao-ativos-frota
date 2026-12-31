@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rodar exemplo do motor de auditoria/TCO
+        run: python python/auditoria_orcamentos_tco.py
+      - name: Rodar testes unitarios
+        run: python -m unittest discover -s tests -v
+
+  sql-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sigma
+          POSTGRES_PASSWORD: sigma
+          POSTGRES_DB: sigma_frota
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sigma -d sigma_frota"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: sigma
+      PGPASSWORD: sigma
+      PGDATABASE: sigma_frota
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar cliente psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Aplicar schema, seed e views
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/01_schema_manutencao_ddl.sql
+          psql -v ON_ERROR_STOP=1 -f sql/02_seed_operacao_frota.sql
+          psql -v ON_ERROR_STOP=1 -f sql/03_views_kpi_confiabilidade.sql
+      - name: Consultar todas as views de KPI
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_disponibilidade_ativo ORDER BY codigo_ativo;"
+          psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_confiabilidade_ativo ORDER BY codigo_ativo;"
+          psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_pmc ORDER BY codigo_ativo;"
+          psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_auditoria_orcamentos ORDER BY id_orcamento;"
+          psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_cpk_pneus ORDER BY numero_fogo;"
+      - name: Conferir validacao de CNPJ e MTBF por intervalos
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT manutencao.valida_cnpj('11.111.111/0001-91') THEN
+              RAISE EXCEPTION 'CNPJ valido rejeitado';
+            END IF;
+            IF manutencao.valida_cnpj('11.111.111/0001-11') THEN
+              RAISE EXCEPTION 'CNPJ com digito errado aceito';
+            END IF;
+            IF manutencao.valida_cnpj('11.111.111/1111-11') THEN
+              RAISE EXCEPTION 'CNPJ repetido aceito';
+            END IF;
+            -- Ativo 2 tem 2 falhas na janela (196.000 e 204.000 km):
+            -- MTBF por intervalos = 8.000 km
+            IF NOT EXISTS (SELECT 1 FROM manutencao.vw_confiabilidade_ativo
+                           WHERE id_ativo = 2
+                             AND mtbf_km = 8000.00
+                             AND mtbf_metodo = 'intervalos_entre_falhas') THEN
+              RAISE EXCEPTION 'MTBF por intervalos fora do esperado';
+            END IF;
+          END $$;
+          SQL
