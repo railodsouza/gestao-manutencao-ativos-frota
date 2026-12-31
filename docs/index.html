@@ -44,8 +44,28 @@
   .aviso { color:var(--alerta); font-weight:700; }
   footer { color:var(--suave); font-size:13px; max-width:1180px; margin:auto; padding:0 20px 36px; }
   a { color:var(--acento); }
-  @media (max-width:640px){ .barra-linha{grid-template-columns:120px 1fr 110px;} }
+  [hidden] { display:none !important; }
+  .abas { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px; }
+  .aba { flex:1 1 180px; padding:12px 14px; border-radius:10px; cursor:pointer;
+         border:1px solid var(--borda); background:var(--cartao); color:var(--suave);
+         font:inherit; font-size:15px; font-weight:600; text-align:center; }
+  .aba:hover { color:var(--texto); }
+  .aba[aria-selected="true"] { background:var(--acento); border-color:var(--acento);
+                               color:#0d1b2a; }
+  .aba:focus-visible, [role="tabpanel"]:focus-visible {
+    outline:3px solid var(--acento); outline-offset:2px; }
+  .metodologia h3 { font-size:16px; margin:18px 0 8px; }
+  .metodologia h3:first-child { margin-top:0; }
+  .metodologia p, .metodologia li { color:var(--suave); font-size:14px; line-height:1.6; }
+  .metodologia ul { margin:6px 0; padding-left:20px; }
+  .metodologia code { color:var(--texto); }
+  @media (max-width:640px){
+    .barra-linha{grid-template-columns:120px 1fr 110px;}
+    .aba{flex:1 1 42%; font-size:14px; padding:11px 8px;}
+    h1{font-size:24px;}
+  }
 </style>
+<noscript><style>.abas{display:none;} [role="tabpanel"]{display:block !important;}</style></noscript>
 </head>
 <body>
 <header>
@@ -55,7 +75,31 @@
   Nenhum dado real de operacao.</p>
 </header>
 <main>
+  <div class="abas" role="tablist" aria-label="Secoes do dashboard">
+    <button type="button" class="aba" role="tab" id="aba-visao-geral"
+      aria-controls="painel-visao-geral" aria-selected="true" data-hash="visao-geral">Visão geral</button>
+    <button type="button" class="aba" role="tab" id="aba-segmentos-tipos"
+      aria-controls="painel-segmentos-tipos" aria-selected="false" tabindex="-1" data-hash="segmentos-tipos">Por segmento e tipo de ativo</button>
+    <button type="button" class="aba" role="tab" id="aba-simuladores"
+      aria-controls="painel-simuladores" aria-selected="false" tabindex="-1" data-hash="simuladores">Simuladores</button>
+    <button type="button" class="aba" role="tab" id="aba-metodologia"
+      aria-controls="painel-metodologia" aria-selected="false" tabindex="-1" data-hash="metodologia">Metodologia</button>
+  </div>
+
+  <div role="tabpanel" id="painel-visao-geral" aria-labelledby="aba-visao-geral" tabindex="0">
   <div class="cartoes" id="cartoes"></div>
+
+  <section>
+    <h2>Ativos com menor disponibilidade (30 dias)</h2>
+    <div class="rolagem"><table id="tabela-piores">
+      <thead><tr><th>Ativo</th><th>Segmento</th><th>Tipo</th><th>Disponibilidade</th>
+      <th>Meta do segmento</th><th>Horas parado</th></tr></thead><tbody></tbody>
+    </table></div>
+  </section>
+
+  </div>
+
+  <div role="tabpanel" id="painel-segmentos-tipos" aria-labelledby="aba-segmentos-tipos" tabindex="0" hidden>
 
   <section>
     <h2>Disponibilidade media por segmento (janela de 30 dias) x meta</h2>
@@ -79,14 +123,9 @@
     </table></div>
   </section>
 
-  <section>
-    <h2>Ativos com menor disponibilidade (30 dias)</h2>
-    <div class="rolagem"><table id="tabela-piores">
-      <thead><tr><th>Ativo</th><th>Segmento</th><th>Tipo</th><th>Disponibilidade</th>
-      <th>Meta do segmento</th><th>Horas parado</th></tr></thead><tbody></tbody>
-    </table></div>
-  </section>
+  </div>
 
+  <div role="tabpanel" id="painel-simuladores" aria-labelledby="aba-simuladores" tabindex="0" hidden>
   <div class="grade">
     <section>
       <h2>Simulador de TCO por unidade de uso</h2>
@@ -127,6 +166,80 @@
       <div class="resultado" id="aud-resultado"></div>
       <p class="sub">Mesma regra do motor Python e da view SQL: compara o aprovado com a
       menor cotacao; desvio percentual acima da tolerancia do segmento gera alerta.</p>
+    </section>
+  </div>
+  </div>
+
+  <div role="tabpanel" id="painel-metodologia" aria-labelledby="aba-metodologia" tabindex="0" hidden>
+    <section class="metodologia">
+      <h2>Metodologia</h2>
+      <p>Como os indicadores deste dashboard são calculados, quais premissas
+      sustentam os números e onde estão os limites da leitura. As regras são
+      as mesmas das views SQL, do motor Python e dos simuladores desta
+      página; o detalhamento completo está no README do repositório.</p>
+
+      <h3>Fórmulas</h3>
+      <div class="rolagem"><table>
+        <thead><tr><th>KPI</th><th>Fórmula e regras</th></tr></thead>
+        <tbody>
+          <tr><td>Disponibilidade</td><td>Janela móvel de 30 dias; base =
+            jornada do segmento x 30. Downtime = horas parado em oficina de
+            ordens de serviço abertas na janela e não canceladas. Resultado
+            limitado a [0, 100] e comparado à meta do segmento.</td></tr>
+          <tr><td>MTBF</td><td>Na unidade principal do ativo (km, horas ou
+            ciclos). Com 2 ou mais falhas corretivas concluídas na janela:
+            média dos intervalos de uso entre falhas. Com 1 falha: uso desde
+            a falha (censurado). Sem falha: não calculado.</td></tr>
+          <tr><td>MTTR (h)</td><td>Média das horas parado em oficina das
+            corretivas concluídas da janela. Sem falha: não calculado.</td></tr>
+          <tr><td>PMC</td><td>Preventivas conformes / planejadas vencidas
+            (não canceladas) x 100, por ativo, segmento, tipo e geral.
+            Conforme = executada dentro da tolerância de uso (na unidade do
+            plano) e de dias.</td></tr>
+          <tr><td>Auditoria / saving</td><td>Compara o valor aprovado com a
+            menor cotação. <code>saving = (menor - aprovado) x
+            quantidade</code> (negativo = sobrepreço). O desvio percentual é
+            avaliado contra a tolerância do segmento.</td></tr>
+          <tr><td>CPK de pneus</td><td><code>(custo de aquisição + custo de
+            recapagens) / uso acumulado</code>, em R$/km ou R$/hora conforme
+            o pneu. Não calculado com uso = 0.</td></tr>
+          <tr><td>TCO</td><td>No simulador: soma dos componentes do período
+            (depreciação, manutenção, pneus, combustível/energia, seguros e
+            impostos, outros) dividida pelo uso do período, na unidade
+            escolhida (km, horas ou ciclos).</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Premissas</h3>
+      <ul>
+        <li>Todos os dados são fictícios: seed reprodutível com semente fixa,
+          simulando cerca de 90 dias de operação. Nenhum dado real.</li>
+        <li>Metas de disponibilidade e de PMC, tolerância de desvio de
+          orçamento e jornada diária são parâmetros por segmento; unidade
+          padrão, placa e pneus são parâmetros por tipo de ativo.</li>
+        <li>Cada ativo tem uma unidade de uso principal (km, horas ou
+          ciclos), que comanda MTBF, PMC, garantia e TCO.</li>
+        <li>Os números da página são um snapshot gerado das views SQL por
+          <code>python/gerar_dashboard.py</code>, não dados ao vivo.</li>
+      </ul>
+
+      <h3>Limites</h3>
+      <ul>
+        <li>MTBF usa os contadores de abertura das ordens corretivas, sem
+          telemetria; intervalos começados antes da janela não entram.
+          MTBF de unidades diferentes (km x horas x ciclos) não é
+          comparável entre si.</li>
+        <li>Disponibilidade usa a jornada do segmento como base, sem
+          calendário operacional fino (feriados, escala) nem prorrateio de
+          ordem começada antes da janela.</li>
+        <li>O TCO de manutenção da view estima o uso da janela a partir das
+          ordens de serviço, sem telemetria nem custos fora do orçamento
+          aprovado; combustível, pneus e depreciação entram pelo motor
+          Python e pelo simulador.</li>
+        <li>Os parâmetros por segmento são pontos de partida de portfólio,
+          não benchmarks de mercado; calibre com o histórico da operação
+          antes de usar como meta contratual.</li>
+      </ul>
     </section>
   </div>
 </main>
@@ -275,6 +388,52 @@ el("tco-segmento").addEventListener("change", () => {
 });
 simularTCO();
 simularAuditoria();
+// Abas: navegacao acessivel com endereco proprio por hash.
+const ABAS = Array.from(document.querySelectorAll('[role="tab"]'));
+const HASH_PADRAO = "visao-geral";
+
+function selecionarAba(hash, opcoes) {
+  const { focar = false, atualizarHash = false } = opcoes || {};
+  const alvo = ABAS.find(a => a.dataset.hash === hash) || ABAS[0];
+  ABAS.forEach(aba => {
+    const ativa = aba === alvo;
+    aba.setAttribute("aria-selected", ativa ? "true" : "false");
+    aba.tabIndex = ativa ? 0 : -1;
+    el(aba.getAttribute("aria-controls")).hidden = !ativa;
+  });
+  if (atualizarHash && location.hash !== "#" + alvo.dataset.hash) {
+    history.pushState(null, "", "#" + alvo.dataset.hash);
+  }
+  if (focar) alvo.focus();
+  return alvo;
+}
+
+ABAS.forEach((aba, indice) => {
+  aba.addEventListener("click", () =>
+    selecionarAba(aba.dataset.hash, { atualizarHash: true }));
+  aba.addEventListener("keydown", evento => {
+    let destino = null;
+    if (evento.key === "ArrowRight") destino = (indice + 1) % ABAS.length;
+    else if (evento.key === "ArrowLeft")
+      destino = (indice - 1 + ABAS.length) % ABAS.length;
+    else if (evento.key === "Home") destino = 0;
+    else if (evento.key === "End") destino = ABAS.length - 1;
+    if (destino === null) return;
+    evento.preventDefault();
+    selecionarAba(ABAS[destino].dataset.hash,
+                  { focar: true, atualizarHash: true });
+  });
+});
+
+function abaDaUrl() {
+  const hash = location.hash.replace(/^#/, "");
+  const valida = ABAS.some(a => a.dataset.hash === hash);
+  selecionarAba(valida ? hash : HASH_PADRAO);
+  if (!valida) history.replaceState(null, "", "#" + HASH_PADRAO);
+}
+window.addEventListener("hashchange", abaDaUrl);
+window.addEventListener("popstate", abaDaUrl);
+abaDaUrl();
 </script>
 </body>
 </html>

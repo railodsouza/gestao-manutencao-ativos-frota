@@ -6,7 +6,13 @@
 
 **Demonstração:** [dashboard de confiabilidade](https://railodsouza.github.io/gestao-manutencao-ativos-frota/)
 (GitHub Pages, a partir de `docs/index.html`; detalhes em
-[Dashboard](#dashboard-github-pages)).
+[Dashboard](#dashboard-github-pages)). Abas do dashboard, com endereço
+próprio:
+
+- [Visão geral](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#visao-geral)
+- [Por segmento e tipo de ativo](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#segmentos-tipos)
+- [Simuladores (TCO e auditoria)](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#simuladores)
+- [Metodologia](https://railodsouza.github.io/gestao-manutencao-ativos-frota/#metodologia)
 
 Projeto de portfólio de **gestão de manutenção de frota adequado a todos os
 tipos e segmentos do transporte**: modelo relacional em PostgreSQL com
@@ -260,12 +266,16 @@ Dinheiro usa `Decimal`; nenhuma função imprime ou altera as entradas.
 ## Dashboard (GitHub Pages)
 
 `docs/index.html` é um dashboard estático em HTML/CSS/JS puro, sem
-dependência externa ou paga: cartões de KPI, gráficos de disponibilidade
-e PMC por segmento contra a meta, confiabilidade por tipo de ativo,
-ativos com menor disponibilidade e simuladores interativos de TCO e de
-auditoria de orçamentos (com os presets de tolerância/unidade de cada
-segmento). Os dados ficam embutidos em JSON gerado das views por
-`python/gerar_dashboard.py`.
+dependência externa ou paga, organizado em quatro abas acessíveis
+(navegação por teclado, endereço próprio via hash e layout responsivo):
+**Visão geral** (`#visao-geral`, cartões de KPI e ativos com menor
+disponibilidade), **Por segmento e tipo de ativo** (`#segmentos-tipos`,
+gráficos de disponibilidade e PMC por segmento contra a meta e
+confiabilidade por tipo de ativo), **Simuladores** (`#simuladores`,
+simuladores interativos de TCO e de auditoria de orçamentos, com os
+presets de tolerância/unidade de cada segmento) e **Metodologia**
+(`#metodologia`, fórmulas, premissas e limites). Os dados ficam
+embutidos em JSON gerado das views por `python/gerar_dashboard.py`.
 
 A demonstração está publicada em
 https://railodsouza.github.io/gestao-manutencao-ativos-frota/
