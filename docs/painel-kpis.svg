@@ -1,42 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Segoe UI, Arial, sans-serif">
 <rect width="1280" height="720" fill="#0d1b2a"/><rect width="1280" height="8" fill="#2dd4bf"/>
-<text x="48" y="72" font-size="40" font-weight="bold" fill="#f0f6fa">SIGMA-Frota - KPIs de confiabilidade</text>
-<text x="48" y="112" font-size="22" fill="#94b2c7">Saída real das views SQL sobre o seed de exemplo (janela de 30 dias)</text>
-<rect x="48" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="48" y="140" width="281" height="6" fill="#2dd4bf"/>
-<text x="68" y="188" font-size="19" font-weight="bold" fill="#94b2c7">DISPONIBILIDADE</text>
-<text x="68" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">97,99%</text>
-<text x="68" y="270" font-size="17" fill="#94b2c7">média de 5 ativos</text>
-<rect x="349" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="349" y="140" width="281" height="6" fill="#f5a623"/>
-<text x="369" y="188" font-size="19" font-weight="bold" fill="#94b2c7">MTBF CM-002</text>
-<text x="369" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">8.000 km</text>
-<text x="369" y="270" font-size="17" fill="#94b2c7">intervalos entre falhas</text>
-<rect x="650" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="650" y="140" width="281" height="6" fill="#2dd4bf"/>
-<text x="670" y="188" font-size="19" font-weight="bold" fill="#94b2c7">PMC GERAL</text>
-<text x="670" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">50%</text>
-<text x="670" y="270" font-size="17" fill="#94b2c7">2 de 4 no prazo</text>
-<rect x="951" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="951" y="140" width="281" height="6" fill="#f5a623"/>
-<text x="971" y="188" font-size="19" font-weight="bold" fill="#94b2c7">CPK PNEUS</text>
-<text x="971" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">0,045-0,080</text>
-<text x="971" y="270" font-size="17" fill="#94b2c7">R$/km, em uso</text>
-<text x="48" y="352" font-size="24" font-weight="bold" fill="#f0f6fa">Disponibilidade por ativo (%)</text>
-<text x="48" y="400" font-size="20" fill="#f0f6fa">CM-001</text>
-<rect x="300" y="382" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="382" width="744" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="400" font-size="20" font-weight="bold" fill="#f5a623">97,99%</text>
-<text x="48" y="452" font-size="20" fill="#f0f6fa">CM-002</text>
-<rect x="300" y="434" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="434" width="709" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="452" font-size="20" font-weight="bold" fill="#f5a623">93,33%</text>
-<text x="48" y="504" font-size="20" fill="#f0f6fa">CM-003</text>
-<rect x="300" y="486" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="486" width="749" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="504" font-size="20" font-weight="bold" fill="#f5a623">98,61%</text>
-<text x="48" y="556" font-size="20" fill="#f0f6fa">CRT-101</text>
-<rect x="300" y="538" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="538" width="760" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="556" font-size="20" font-weight="bold" fill="#f5a623">100%</text>
-<text x="48" y="608" font-size="20" fill="#f0f6fa">CRT-102</text>
-<rect x="300" y="590" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="590" width="760" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="608" font-size="20" font-weight="bold" fill="#f5a623">100%</text>
-<text x="48" y="692" font-size="17" fill="#94b2c7">Dados fictícios do seed - views vw_disponibilidade_ativo, vw_confiabilidade_ativo, vw_pmc e vw_cpk_pneus</text></svg>
+<text x="48" y="66" font-size="38" font-weight="bold" fill="#f0f6fa">SIGMA-Frota - KPIs de confiabilidade</text>
+<text x="48" y="102" font-size="20" fill="#94b2c7">Saida real das views SQL sobre o seed ficticio generalizado (todos os segmentos e tipos de ativo)</text>
+<rect x="48" y="128" width="281" height="140" rx="16" fill="#162a3f"/><rect x="48" y="128" width="281" height="6" fill="#2dd4bf"/><text x="68" y="166" font-size="16" fill="#94b2c7">Ativos / segmentos / tipos</text><text x="68" y="212" font-size="34" font-weight="bold" fill="#f0f6fa">34 / 12 / 9</text><text x="68" y="244" font-size="14" fill="#94b2c7">151 OS em cerca de 90 dias simulados</text>
+<rect x="349" y="128" width="281" height="140" rx="16" fill="#162a3f"/><rect x="349" y="128" width="281" height="6" fill="#2dd4bf"/><text x="369" y="166" font-size="16" fill="#94b2c7">Disponibilidade media (30d)</text><text x="369" y="212" font-size="34" font-weight="bold" fill="#f0f6fa">95,58%</text><text x="369" y="244" font-size="14" fill="#94b2c7">26 de 34 ativos na meta do segmento</text>
+<rect x="650" y="128" width="281" height="140" rx="16" fill="#162a3f"/><rect x="650" y="128" width="281" height="6" fill="#2dd4bf"/><text x="670" y="166" font-size="16" fill="#94b2c7">PMC geral</text><text x="670" y="212" font-size="34" font-weight="bold" fill="#f0f6fa">77,78%</text><text x="670" y="244" font-size="14" fill="#94b2c7">preventivas conformes / vencidas</text>
+<rect x="951" y="128" width="281" height="140" rx="16" fill="#162a3f"/><rect x="951" y="128" width="281" height="6" fill="#2dd4bf"/><text x="971" y="166" font-size="16" fill="#94b2c7">Auditoria de orcamentos</text><text x="971" y="212" font-size="34" font-weight="bold" fill="#f0f6fa">21 desvios</text><text x="971" y="244" font-size="14" fill="#94b2c7">fora da tolerancia do segmento, de 63 orcamentos</text>
+<text x="48" y="322" font-size="22" font-weight="bold" fill="#f0f6fa">Disponibilidade media por segmento (30 dias) x meta</text>
+<text x="48" y="363" font-size="15" fill="#d7e6f2">Carga geral</text><rect x="380" y="348" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="348" width="593" height="18" rx="4" fill="#2dd4bf"/><line x1="950" y1="345" x2="950" y2="369" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="363" font-size="15" fill="#d7e6f2">95,64% (meta 92%)</text>
+<text x="48" y="391" font-size="15" fill="#d7e6f2">Carga perigosa</text><rect x="380" y="376" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="376" width="605" height="18" rx="4" fill="#2dd4bf"/><line x1="969" y1="373" x2="969" y2="397" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="391" font-size="15" fill="#d7e6f2">97,64% (meta 95%)</text>
+<text x="48" y="419" font-size="15" fill="#d7e6f2">Conteiner</text><rect x="380" y="404" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="404" width="600" height="18" rx="4" fill="#2dd4bf"/><line x1="944" y1="401" x2="944" y2="425" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="419" font-size="15" fill="#d7e6f2">96,84% (meta 91%)</text>
+<text x="48" y="447" font-size="15" fill="#d7e6f2">E-commerce / last mile</text><rect x="380" y="432" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="432" width="574" height="18" rx="4" fill="#f59e0b"/><line x1="963" y1="429" x2="963" y2="453" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="447" font-size="15" fill="#d7e6f2">92,54% (meta 94%)</text>
+<text x="48" y="475" font-size="15" fill="#d7e6f2">Fracionado</text><rect x="380" y="460" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="460" width="604" height="18" rx="4" fill="#2dd4bf"/><line x1="957" y1="457" x2="957" y2="481" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="475" font-size="15" fill="#d7e6f2">97,49% (meta 93%)</text>
+<text x="48" y="503" font-size="15" fill="#d7e6f2">Frota propria</text><rect x="380" y="488" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="488" width="559" height="18" rx="4" fill="#f59e0b"/><line x1="957" y1="485" x2="957" y2="509" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="503" font-size="15" fill="#d7e6f2">90,17% (meta 93%)</text>
+<text x="48" y="531" font-size="15" fill="#d7e6f2">Granel liquido e combustiveis</text><rect x="380" y="516" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="516" width="591" height="18" rx="4" fill="#2dd4bf"/><line x1="963" y1="513" x2="963" y2="537" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="531" font-size="15" fill="#d7e6f2">95,27% (meta 94%)</text>
+<text x="48" y="559" font-size="15" fill="#d7e6f2">Granel solido</text><rect x="380" y="544" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="544" width="601" height="18" rx="4" fill="#2dd4bf"/><line x1="938" y1="541" x2="938" y2="565" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="559" font-size="15" fill="#d7e6f2">97,00% (meta 90%)</text>
+<text x="48" y="587" font-size="15" fill="#d7e6f2">Mudancas</text><rect x="380" y="572" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="572" width="559" height="18" rx="4" fill="#2dd4bf"/><line x1="938" y1="569" x2="938" y2="593" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="587" font-size="15" fill="#d7e6f2">90,15% (meta 90%)</text>
+<text x="48" y="615" font-size="15" fill="#d7e6f2">Refrigerado</text><rect x="380" y="600" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="600" width="609" height="18" rx="4" fill="#2dd4bf"/><line x1="969" y1="597" x2="969" y2="621" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="615" font-size="15" fill="#d7e6f2">98,18% (meta 95%)</text>
+<text x="48" y="643" font-size="15" fill="#d7e6f2">TAC / agregado</text><rect x="380" y="628" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="628" width="598" height="18" rx="4" fill="#2dd4bf"/><line x1="938" y1="625" x2="938" y2="649" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="643" font-size="15" fill="#d7e6f2">96,44% (meta 90%)</text>
+<text x="48" y="671" font-size="15" fill="#d7e6f2">Veiculos (cegonha)</text><rect x="380" y="656" width="620" height="18" rx="4" fill="#162a3f"/><rect x="380" y="656" width="574" height="18" rx="4" fill="#2dd4bf"/><line x1="950" y1="653" x2="950" y2="677" stroke="#f0f6fa" stroke-width="2"/><text x="1016" y="671" font-size="15" fill="#d7e6f2">92,62% (meta 92%)</text>
+<text x="48" y="700" font-size="14" fill="#647d92">Dados ficticios do seed reprodutivel (python/gerar_seed.py). Painel gerado por python/gerar_dashboard.py.</text></svg>

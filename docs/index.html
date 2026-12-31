@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGMA-Frota - Dashboard de confiabilidade</title>
+<meta name="description" content="Dashboard estatico de KPIs de manutencao de frota por segmento e tipo de ativo, com simulador de TCO e auditoria de orcamentos. Dados ficticios do seed do repositorio.">
+<style>
+  :root { --fundo:#0d1b2a; --cartao:#162a3f; --borda:#24425e; --texto:#f0f6fa;
+          --suave:#94b2c7; --acento:#2dd4bf; --alerta:#f59e0b; --erro:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--fundo);
+         color:var(--texto); }
+  header { border-top:8px solid var(--acento); padding:28px 20px 8px; max-width:1180px; margin:auto; }
+  h1 { margin:0 0 6px; font-size:30px; }
+  h2 { font-size:20px; margin:0 0 12px; }
+  p.sub { color:var(--suave); margin:0 0 8px; }
+  main { max-width:1180px; margin:auto; padding:12px 20px 40px; }
+  .cartoes { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:16px 0; }
+  .cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:14px; padding:16px; }
+  .cartao .rotulo { color:var(--suave); font-size:13px; }
+  .cartao .valor { font-size:30px; font-weight:700; margin:6px 0 4px; }
+  .cartao .detalhe { color:var(--suave); font-size:13px; }
+  section { background:var(--cartao); border:1px solid var(--borda); border-radius:14px;
+            padding:18px; margin:14px 0; }
+  .barra-linha { display:grid; grid-template-columns:190px 1fr 150px; gap:10px;
+                 align-items:center; margin:5px 0; font-size:13px; }
+  .trilho { position:relative; background:#0d1b2a; border-radius:5px; height:18px; }
+  .preenchimento { height:18px; border-radius:5px; background:var(--acento); }
+  .preenchimento.fora { background:var(--alerta); }
+  .meta { position:absolute; top:-3px; width:2px; height:24px; background:var(--texto); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--borda); }
+  th { color:var(--suave); font-weight:600; }
+  .rolagem { overflow-x:auto; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  label { display:block; font-size:13px; color:var(--suave); margin:10px 0 4px; }
+  input, select { width:100%; padding:9px; border-radius:8px; border:1px solid var(--borda);
+                  background:#0d1b2a; color:var(--texto); font-size:14px; }
+  .resultado { margin-top:14px; padding:12px; border-radius:10px; background:#0d1b2a;
+               border:1px solid var(--borda); font-size:14px; line-height:1.55; }
+  .ok { color:var(--acento); font-weight:700; }
+  .ruim { color:var(--erro); font-weight:700; }
+  .aviso { color:var(--alerta); font-weight:700; }
+  footer { color:var(--suave); font-size:13px; max-width:1180px; margin:auto; padding:0 20px 36px; }
+  a { color:var(--acento); }
+  @media (max-width:640px){ .barra-linha{grid-template-columns:120px 1fr 110px;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>SIGMA-Frota - confiabilidade da frota</h1>
+  <p class="sub">KPIs por segmento do transporte e por tipo de ativo (km, horas ou ciclos),
+  calculados pelas views SQL do repositorio sobre o seed ficticio de cerca de 90 dias.
+  Nenhum dado real de operacao.</p>
+</header>
+<main>
+  <div class="cartoes" id="cartoes"></div>
+
+  <section>
+    <h2>Disponibilidade media por segmento (janela de 30 dias) x meta</h2>
+    <div id="grafico-disponibilidade"></div>
+  </section>
+
+  <section>
+    <h2>PMC por segmento x meta</h2>
+    <div id="grafico-pmc"></div>
+  </section>
+
+  <section>
+    <h2>Confiabilidade por tipo de ativo</h2>
+    <p class="sub">MTBF medio na unidade padrao do tipo: km para veiculos e carretas,
+    horas para empilhadeira, gerador e unidade de refrigeracao, ciclos para implemento.
+    Valores de unidades diferentes nao sao comparaveis entre si.</p>
+    <div class="rolagem"><table id="tabela-tipos">
+      <thead><tr><th>Tipo de ativo</th><th>Ativos</th><th>Falhas (30d)</th>
+      <th>MTBF medio</th><th>Unidade</th><th>MTTR medio (h)</th>
+      <th>Disponibilidade media</th><th>PMC</th></tr></thead><tbody></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Ativos com menor disponibilidade (30 dias)</h2>
+    <div class="rolagem"><table id="tabela-piores">
+      <thead><tr><th>Ativo</th><th>Segmento</th><th>Tipo</th><th>Disponibilidade</th>
+      <th>Meta do segmento</th><th>Horas parado</th></tr></thead><tbody></tbody>
+    </table></div>
+  </section>
+
+  <div class="grade">
+    <section>
+      <h2>Simulador de TCO por unidade de uso</h2>
+      <label for="tco-segmento">Segmento</label>
+      <select id="tco-segmento"></select>
+      <label for="tco-unidade">Unidade de uso</label>
+      <select id="tco-unidade">
+        <option value="km">km</option><option value="horas">horas</option>
+        <option value="ciclos">ciclos</option>
+      </select>
+      <label for="tco-uso">Uso no periodo</label>
+      <input id="tco-uso" type="number" min="0" step="any" value="115000">
+      <label for="tco-depreciacao">Depreciacao (R$)</label>
+      <input id="tco-depreciacao" type="number" min="0" step="any" value="45000">
+      <label for="tco-manutencao">Manutencao (R$)</label>
+      <input id="tco-manutencao" type="number" min="0" step="any" value="18000">
+      <label for="tco-pneus">Pneus (R$)</label>
+      <input id="tco-pneus" type="number" min="0" step="any" value="9000">
+      <label for="tco-combustivel">Combustivel / energia (R$)</label>
+      <input id="tco-combustivel" type="number" min="0" step="any" value="62000">
+      <label for="tco-seguros">Seguros e impostos (R$)</label>
+      <input id="tco-seguros" type="number" min="0" step="any" value="0">
+      <label for="tco-outros">Outros (R$)</label>
+      <input id="tco-outros" type="number" min="0" step="any" value="3000">
+      <div class="resultado" id="tco-resultado"></div>
+    </section>
+
+    <section>
+      <h2>Simulador de auditoria de orcamento</h2>
+      <label for="aud-segmento">Segmento (define a tolerancia de desvio)</label>
+      <select id="aud-segmento"></select>
+      <label for="aud-aprovado">Valor unitario aprovado (R$)</label>
+      <input id="aud-aprovado" type="number" min="0" step="any" value="4300">
+      <label for="aud-quantidade">Quantidade</label>
+      <input id="aud-quantidade" type="number" min="0" step="any" value="1">
+      <label for="aud-cotacoes">Cotacoes recebidas (R$, separadas por virgula)</label>
+      <input id="aud-cotacoes" type="text" value="4500, 4200, 4350">
+      <div class="resultado" id="aud-resultado"></div>
+      <p class="sub">Mesma regra do motor Python e da view SQL: compara o aprovado com a
+      menor cotacao; desvio percentual acima da tolerancia do segmento gera alerta.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  Dashboard estatico (HTML/CSS/JS puro, sem dependencias), pronto para o GitHub Pages.
+  Dados embutidos em JSON gerado das views por <code>python/gerar_dashboard.py</code>;
+  seed ficticio reprodutivel gerado por <code>python/gerar_seed.py</code>.
+  Codigo-fonte: <a href="https://github.com/railodsouza/gestao-manutencao-ativos-frota">github.com/railodsouza/gestao-manutencao-ativos-frota</a>
+</footer>
+<script>
+"use strict";
+// DADOS_INICIO - gerado por python/gerar_dashboard.py a partir das views SQL; nao edite a mao.
+const DADOS = {"resumo": {"ativos": 34, "segmentos": 12, "tipos_ativo": 9, "ordens_servico": 151, "orcamentos": 63, "disponibilidade_media_pct": 95.58, "ativos_na_meta_disponibilidade": 26, "pmc_geral_pct": 77.78, "desvios_fora_tolerancia": 21, "saving_total_reais": -3726.2}, "segmentos": [{"codigo_segmento": "carga_geral", "segmento": "Carga geral", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": null, "mttr_medio_horas": 21.44, "disponibilidade_media_pct": 95.64, "meta_disponibilidade_pct": 92.0, "pmc_percentual": 77.78, "meta_pmc_pct": 90.0}, {"codigo_segmento": "carga_perigosa", "segmento": "Carga perigosa", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 2, "mtbf_medio_uso": 3560.02, "mttr_medio_horas": 18.56, "disponibilidade_media_pct": 97.64, "meta_disponibilidade_pct": 95.0, "pmc_percentual": 66.67, "meta_pmc_pct": 97.0}, {"codigo_segmento": "conteiner", "segmento": "Conteiner", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 2, "mtbf_medio_uso": 2499.54, "mttr_medio_horas": 19.23, "disponibilidade_media_pct": 96.84, "meta_disponibilidade_pct": 91.0, "pmc_percentual": 63.64, "meta_pmc_pct": 90.0}, {"codigo_segmento": "ecommerce_last_mile", "segmento": "E-commerce / last mile", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 1645.45, "mttr_medio_horas": 22.14, "disponibilidade_media_pct": 92.54, "meta_disponibilidade_pct": 94.0, "pmc_percentual": 60.0, "meta_pmc_pct": 92.0}, {"codigo_segmento": "fracionado", "segmento": "Fracionado", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 2, "mtbf_medio_uso": 1572.19, "mttr_medio_horas": 12.97, "disponibilidade_media_pct": 97.49, "meta_disponibilidade_pct": 93.0, "pmc_percentual": 100.0, "meta_pmc_pct": 92.0}, {"codigo_segmento": "frota_propria", "segmento": "Frota propria", "unidade_uso_predominante": "km", "total_ativos": 2, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 1716.25, "mttr_medio_horas": 22.83, "disponibilidade_media_pct": 90.17, "meta_disponibilidade_pct": 93.0, "pmc_percentual": 75.0, "meta_pmc_pct": 90.0}, {"codigo_segmento": "granel_liquido_combustiveis", "segmento": "Granel liquido e combustiveis", "unidade_uso_predominante": "km", "total_ativos": 2, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 4751.68, "mttr_medio_horas": 17.03, "disponibilidade_media_pct": 95.27, "meta_disponibilidade_pct": 94.0, "pmc_percentual": 66.67, "meta_pmc_pct": 95.0}, {"codigo_segmento": "granel_solido", "segmento": "Granel solido", "unidade_uso_predominante": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 3563.37, "mttr_medio_horas": 16.19, "disponibilidade_media_pct": 97.0, "meta_disponibilidade_pct": 90.0, "pmc_percentual": 80.0, "meta_pmc_pct": 88.0}, {"codigo_segmento": "mudancas", "segmento": "Mudancas", "unidade_uso_predominante": "km", "total_ativos": 2, "falhas_corretivas_concluidas": 3, "mtbf_medio_uso": 700.3, "mttr_medio_horas": 19.32, "disponibilidade_media_pct": 90.15, "meta_disponibilidade_pct": 90.0, "pmc_percentual": 66.67, "meta_pmc_pct": 85.0}, {"codigo_segmento": "refrigerado", "segmento": "Refrigerado", "unidade_uso_predominante": "horas", "total_ativos": 6, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": null, "mttr_medio_horas": 13.55, "disponibilidade_media_pct": 98.18, "meta_disponibilidade_pct": 95.0, "pmc_percentual": 88.0, "meta_pmc_pct": 95.0}, {"codigo_segmento": "tac_agregado", "segmento": "TAC / agregado", "unidade_uso_predominante": "km", "total_ativos": 2, "falhas_corretivas_concluidas": 2, "mtbf_medio_uso": null, "mttr_medio_horas": 17.83, "disponibilidade_media_pct": 96.44, "meta_disponibilidade_pct": 90.0, "pmc_percentual": 100.0, "meta_pmc_pct": 85.0}, {"codigo_segmento": "veiculos_cegonha", "segmento": "Veiculos (cegonha)", "unidade_uso_predominante": "km", "total_ativos": 2, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 13166.58, "mttr_medio_horas": 19.1, "disponibilidade_media_pct": 92.62, "meta_disponibilidade_pct": 92.0, "pmc_percentual": 75.0, "meta_pmc_pct": 90.0}], "tipos_ativo": [{"codigo_tipo": "caminhao_rigido", "tipo_ativo": "Caminhao rigido", "unidade_uso": "km", "total_ativos": 4, "falhas_corretivas_concluidas": 7, "mtbf_medio_uso": 2692.59, "mttr_medio_horas": 18.17, "disponibilidade_media_pct": 93.88, "pmc_percentual": 85.71}, {"codigo_tipo": "carreta", "tipo_ativo": "Carreta / semirreboque", "unidade_uso": "km", "total_ativos": 6, "falhas_corretivas_concluidas": 6, "mtbf_medio_uso": 2001.45, "mttr_medio_horas": 15.32, "disponibilidade_media_pct": 97.14, "pmc_percentual": 88.0}, {"codigo_tipo": "cavalo_mecanico", "tipo_ativo": "Cavalo mecanico", "unidade_uso": "km", "total_ativos": 8, "falhas_corretivas_concluidas": 8, "mtbf_medio_uso": 7415.81, "mttr_medio_horas": 16.06, "disponibilidade_media_pct": 96.69, "pmc_percentual": 75.76}, {"codigo_tipo": "empilhadeira", "tipo_ativo": "Empilhadeira", "unidade_uso": "horas", "total_ativos": 3, "falhas_corretivas_concluidas": 2, "mtbf_medio_uso": 10.33, "mttr_medio_horas": 20.79, "disponibilidade_media_pct": 97.79, "pmc_percentual": 75.0}, {"codigo_tipo": "gerador", "tipo_ativo": "Gerador", "unidade_uso": "horas", "total_ativos": 2, "falhas_corretivas_concluidas": 1, "mtbf_medio_uso": null, "mttr_medio_horas": 38.18, "disponibilidade_media_pct": 97.02, "pmc_percentual": 25.0}, {"codigo_tipo": "implemento", "tipo_ativo": "Implemento", "unidade_uso": "ciclos", "total_ativos": 2, "falhas_corretivas_concluidas": 3, "mtbf_medio_uso": 146.39, "mttr_medio_horas": 16.71, "disponibilidade_media_pct": 95.6, "pmc_percentual": 60.0}, {"codigo_tipo": "unidade_refrigeracao", "tipo_ativo": "Unidade de refrigeracao", "unidade_uso": "horas", "total_ativos": 2, "falhas_corretivas_concluidas": 0, "mtbf_medio_uso": null, "mttr_medio_horas": null, "disponibilidade_media_pct": 98.96, "pmc_percentual": 100.0}, {"codigo_tipo": "utilitario", "tipo_ativo": "Utilitario / pickup", "unidade_uso": "km", "total_ativos": 3, "falhas_corretivas_concluidas": 4, "mtbf_medio_uso": 3020.74, "mttr_medio_horas": 22.5, "disponibilidade_media_pct": 94.4, "pmc_percentual": 50.0}, {"codigo_tipo": "van", "tipo_ativo": "Van / furgao", "unidade_uso": "km", "total_ativos": 4, "falhas_corretivas_concluidas": 8, "mtbf_medio_uso": 1390.85, "mttr_medio_horas": 19.59, "disponibilidade_media_pct": 89.57, "pmc_percentual": 66.67}], "parametros_segmentos": [{"codigo": "carga_geral", "nome": "Carga geral", "unidade": "km", "meta_disponibilidade": 92.0, "meta_pmc": 90.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 24.0}, {"codigo": "carga_perigosa", "nome": "Carga perigosa", "unidade": "km", "meta_disponibilidade": 95.0, "meta_pmc": 97.0, "tolerancia_desvio": 1.0, "horas_operacao_dia": 24.0}, {"codigo": "conteiner", "nome": "Conteiner", "unidade": "km", "meta_disponibilidade": 91.0, "meta_pmc": 90.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 20.0}, {"codigo": "ecommerce_last_mile", "nome": "E-commerce / last mile", "unidade": "km", "meta_disponibilidade": 94.0, "meta_pmc": 92.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 14.0}, {"codigo": "fracionado", "nome": "Fracionado", "unidade": "km", "meta_disponibilidade": 93.0, "meta_pmc": 92.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 18.0}, {"codigo": "frota_propria", "nome": "Frota propria", "unidade": "km", "meta_disponibilidade": 93.0, "meta_pmc": 90.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 16.0}, {"codigo": "granel_liquido_combustiveis", "nome": "Granel liquido e combustiveis", "unidade": "km", "meta_disponibilidade": 94.0, "meta_pmc": 95.0, "tolerancia_desvio": 2.0, "horas_operacao_dia": 24.0}, {"codigo": "granel_solido", "nome": "Granel solido", "unidade": "km", "meta_disponibilidade": 90.0, "meta_pmc": 88.0, "tolerancia_desvio": 4.0, "horas_operacao_dia": 24.0}, {"codigo": "mudancas", "nome": "Mudancas", "unidade": "km", "meta_disponibilidade": 90.0, "meta_pmc": 85.0, "tolerancia_desvio": 5.0, "horas_operacao_dia": 12.0}, {"codigo": "refrigerado", "nome": "Refrigerado", "unidade": "horas", "meta_disponibilidade": 95.0, "meta_pmc": 95.0, "tolerancia_desvio": 2.0, "horas_operacao_dia": 24.0}, {"codigo": "tac_agregado", "nome": "TAC / agregado", "unidade": "km", "meta_disponibilidade": 90.0, "meta_pmc": 85.0, "tolerancia_desvio": 5.0, "horas_operacao_dia": 24.0}, {"codigo": "veiculos_cegonha", "nome": "Veiculos (cegonha)", "unidade": "km", "meta_disponibilidade": 92.0, "meta_pmc": 90.0, "tolerancia_desvio": 3.0, "horas_operacao_dia": 20.0}], "piores_disponibilidade": [{"codigo_ativo": "VAN-402", "segmento": "E-commerce / last mile", "tipo_ativo_codigo": "van", "percentual_disponibilidade": 84.45, "meta_disponibilidade_pct": 94.0, "total_horas_parado": 65.33}, {"codigo_ativo": "VAN-404", "segmento": "Mudancas", "tipo_ativo_codigo": "van", "percentual_disponibilidade": 85.46, "meta_disponibilidade_pct": 90.0, "total_horas_parado": 52.36}, {"codigo_ativo": "UTL-501", "segmento": "Frota propria", "tipo_ativo_codigo": "utilitario", "percentual_disponibilidade": 88.35, "meta_disponibilidade_pct": 93.0, "total_horas_parado": 55.93}, {"codigo_ativo": "CRT-103", "segmento": "Conteiner", "tipo_ativo_codigo": "carreta", "percentual_disponibilidade": 91.34, "meta_disponibilidade_pct": 91.0, "total_horas_parado": 51.97}, {"codigo_ativo": "CM-006", "segmento": "Veiculos (cegonha)", "tipo_ativo_codigo": "cavalo_mecanico", "percentual_disponibilidade": 91.93, "meta_disponibilidade_pct": 92.0, "total_horas_parado": 48.45}, {"codigo_ativo": "CRG-302", "segmento": "Frota propria", "tipo_ativo_codigo": "caminhao_rigido", "percentual_disponibilidade": 91.99, "meta_disponibilidade_pct": 93.0, "total_horas_parado": 38.46}, {"codigo_ativo": "CRG-303", "segmento": "Granel solido", "tipo_ativo_codigo": "caminhao_rigido", "percentual_disponibilidade": 93.13, "meta_disponibilidade_pct": 90.0, "total_horas_parado": 49.5}, {"codigo_ativo": "VAN-401", "segmento": "E-commerce / last mile", "tipo_ativo_codigo": "van", "percentual_disponibilidade": 93.17, "meta_disponibilidade_pct": 94.0, "total_horas_parado": 28.69}]};
+// DADOS_FIM
+
+const fmt = (v, casas) => v === null || v === undefined ? "-"
+  : Number(v).toLocaleString("pt-BR", {minimumFractionDigits: casas ?? 2,
+                                        maximumFractionDigits: casas ?? 2});
+const moeda = v => "R$ " + fmt(v, 2);
+const el = id => document.getElementById(id);
+
+function cartoes() {
+  const r = DADOS.resumo;
+  const itens = [
+    ["Ativos / segmentos / tipos", `${r.ativos} / ${r.segmentos} / ${r.tipos_ativo}`,
+     `${r.ordens_servico} OS em cerca de 90 dias simulados`],
+    ["Disponibilidade media (30d)", fmt(r.disponibilidade_media_pct) + "%",
+     `${r.ativos_na_meta_disponibilidade} de ${r.ativos} ativos na meta do segmento`],
+    ["PMC geral", fmt(r.pmc_geral_pct) + "%", "preventivas conformes / vencidas"],
+    ["Auditoria de orcamentos", `${r.desvios_fora_tolerancia} desvios`,
+     `fora da tolerancia do segmento, de ${r.orcamentos} orcamentos`],
+  ];
+  el("cartoes").innerHTML = itens.map(([rotulo, valor, detalhe]) =>
+    `<div class="cartao"><div class="rotulo">${rotulo}</div>` +
+    `<div class="valor">${valor}</div><div class="detalhe">${detalhe}</div></div>`
+  ).join("");
+}
+
+function graficoBarras(idDestino, linhas) {
+  el(idDestino).innerHTML = linhas.map(l => {
+    const valor = l.valor === null ? 0 : Number(l.valor);
+    const meta = Number(l.meta);
+    const fora = l.valor === null || valor < meta;
+    return `<div class="barra-linha"><span>${l.nome}</span>` +
+      `<span class="trilho"><span class="preenchimento${fora ? " fora" : ""}" ` +
+      `style="display:block;width:${Math.min(valor, 100)}%"></span>` +
+      `<span class="meta" style="left:${Math.min(meta, 100)}%"></span></span>` +
+      `<span>${fmt(l.valor)}% (meta ${fmt(meta, 0)}%)</span></div>`;
+  }).join("");
+}
+
+function tabelas() {
+  el("tabela-tipos").querySelector("tbody").innerHTML = DADOS.tipos_ativo.map(t =>
+    `<tr><td>${t.tipo_ativo}</td><td>${t.total_ativos}</td>` +
+    `<td>${t.falhas_corretivas_concluidas}</td><td>${fmt(t.mtbf_medio_uso)}</td>` +
+    `<td>${t.unidade_uso}</td><td>${fmt(t.mttr_medio_horas)}</td>` +
+    `<td>${fmt(t.disponibilidade_media_pct)}%</td><td>${fmt(t.pmc_percentual)}%</td></tr>`
+  ).join("");
+  el("tabela-piores").querySelector("tbody").innerHTML =
+    DADOS.piores_disponibilidade.map(d =>
+      `<tr><td>${d.codigo_ativo}</td><td>${d.segmento}</td>` +
+      `<td>${d.tipo_ativo_codigo}</td><td>${fmt(d.percentual_disponibilidade)}%</td>` +
+      `<td>${fmt(d.meta_disponibilidade_pct, 0)}%</td>` +
+      `<td>${fmt(d.total_horas_parado)}</td></tr>`
+    ).join("");
+}
+
+function preencherSegmentos() {
+  const opcoes = DADOS.parametros_segmentos.map(s =>
+    `<option value="${s.codigo}">${s.nome} (tolerancia ${fmt(s.tolerancia_desvio, 0)}%, ` +
+    `unidade ${s.unidade})</option>`).join("");
+  el("tco-segmento").innerHTML = opcoes;
+  el("aud-segmento").innerHTML = opcoes;
+}
+const segmentoSelecionado = id =>
+  DADOS.parametros_segmentos.find(s => s.codigo === el(id).value);
+
+function simularTCO() {
+  const uso = parseFloat(el("tco-uso").value);
+  const unidade = el("tco-unidade").value;
+  const seg = segmentoSelecionado("tco-segmento");
+  const componentes = ["depreciacao", "manutencao", "pneus", "combustivel",
+                       "seguros", "outros"]
+    .map(nome => parseFloat(el("tco-" + nome).value) || 0);
+  const total = componentes.reduce((a, b) => a + b, 0);
+  if (!(uso > 0) || componentes.some(v => v < 0)) {
+    el("tco-resultado").innerHTML =
+      '<span class="ruim">Informe uso maior que zero e custos nao negativos.</span>';
+    return;
+  }
+  el("tco-resultado").innerHTML =
+    `Segmento: <b>${seg ? seg.nome : "-"}</b><br>` +
+    `Custo total do periodo: <b>${moeda(total)}</b><br>` +
+    `TCO: <span class="ok">${moeda(total / uso)} por ${unidade === "km" ? "km" :
+      unidade === "horas" ? "hora" : "ciclo"}</span>`;
+}
+
+function simularAuditoria() {
+  const seg = segmentoSelecionado("aud-segmento");
+  const aprovado = parseFloat(el("aud-aprovado").value);
+  const quantidade = parseFloat(el("aud-quantidade").value);
+  const cotacoes = el("aud-cotacoes").value.split(",")
+    .map(v => parseFloat(v.trim())).filter(v => !Number.isNaN(v));
+  if (!(aprovado > 0) || !(quantidade > 0) || cotacoes.some(v => v <= 0)) {
+    el("aud-resultado").innerHTML =
+      '<span class="ruim">Valores devem ser maiores que zero.</span>';
+    return;
+  }
+  if (!cotacoes.length) {
+    el("aud-resultado").innerHTML =
+      '<span class="ruim">Alerta: compra sem nenhuma cotacao (sem_cotacao).</span>';
+    return;
+  }
+  const menor = Math.min(...cotacoes);
+  const desvioUnitario = aprovado - menor;
+  const desvioPct = desvioUnitario / menor * 100;
+  const tolerancia = seg ? Number(seg.tolerancia_desvio) : 0;
+  let status;
+  if (desvioUnitario <= 0) status = '<span class="ok">Conforme</span>';
+  else if (desvioPct <= tolerancia)
+    status = '<span class="aviso">Desvio dentro da tolerancia do segmento</span>';
+  else status = '<span class="ruim">Alerta: desvio acima da menor cotacao</span>';
+  el("aud-resultado").innerHTML =
+    `Menor cotacao: <b>${moeda(menor)}</b> | tolerancia do segmento: ` +
+    `<b>${fmt(tolerancia)}%</b><br>Desvio: <b>${moeda(desvioUnitario * quantidade)}</b> ` +
+    `(${fmt(desvioPct)}% sobre a menor cotacao)<br>Status: ${status}`;
+}
+
+cartoes();
+graficoBarras("grafico-disponibilidade", DADOS.segmentos.map(s => ({
+  nome: s.segmento, valor: s.disponibilidade_media_pct,
+  meta: s.meta_disponibilidade_pct })));
+graficoBarras("grafico-pmc", DADOS.segmentos.map(s => ({
+  nome: s.segmento, valor: s.pmc_percentual, meta: s.meta_pmc_pct })));
+tabelas();
+preencherSegmentos();
+["tco-segmento", "tco-unidade", "tco-uso", "tco-depreciacao", "tco-manutencao",
+ "tco-pneus", "tco-combustivel", "tco-seguros", "tco-outros"]
+  .forEach(id => el(id).addEventListener("input", simularTCO));
+["aud-segmento", "aud-aprovado", "aud-quantidade", "aud-cotacoes"]
+  .forEach(id => el(id).addEventListener("input", simularAuditoria));
+el("tco-segmento").addEventListener("change", () => {
+  const seg = segmentoSelecionado("tco-segmento");
+  if (seg) el("tco-unidade").value = seg.unidade;
+  simularTCO();
+});
+simularTCO();
+simularAuditoria();
+</script>
+</body>
+</html>

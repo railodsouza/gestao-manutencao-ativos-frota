@@ -2,18 +2,43 @@
 
 [![CI](https://github.com/railodsouza/gestao-manutencao-ativos-frota/actions/workflows/ci.yml/badge.svg)](https://github.com/railodsouza/gestao-manutencao-ativos-frota/actions/workflows/ci.yml)
 
-![Painel de KPIs de confiabilidade gerado das views sobre o seed de exemplo](docs/painel-kpis.svg)
+![Painel de KPIs de confiabilidade gerado das views sobre o seed generalizado](docs/painel-kpis.svg)
 
-Projeto de portfólio de **gestão de manutenção de frota pesada**: modelo
-relacional em PostgreSQL com KPIs de confiabilidade (disponibilidade,
-MTBF, MTTR, PMC, CPK de pneus e auditoria de orçamentos), motor em
-Python (somente biblioteca padrão) para auditoria de cotações, garantia
-e TCO, e automação em Google Apps Script para alertas preventivos por
-hodômetro e alçadas de aprovação.
+**Demonstração:** [dashboard de confiabilidade](https://railodsouza.github.io/gestao-manutencao-ativos-frota/)
+(GitHub Pages, a partir de `docs/index.html`; ver ativação em
+[Dashboard](#dashboard-github-pages)).
 
-Todos os dados do seed são fictícios. As datas do seed são relativas a
-`CURRENT_DATE`/`now()`, então as views de janela de 30 dias retornam
-dados em qualquer dia de execução.
+Projeto de portfólio de **gestão de manutenção de frota adequado a todos os
+tipos e segmentos do transporte**: modelo relacional em PostgreSQL com
+parâmetros por segmento, tipos de ativo além do caminhão (carreta,
+implemento, empilhadeira, gerador, unidade de refrigeração, van,
+utilitário) e unidade de uso genérica (km, horas ou ciclos). KPIs de
+confiabilidade (disponibilidade, MTBF, MTTR, PMC, CPK e auditoria de
+orçamentos) são calculados em views, por ativo, por segmento e por tipo.
+O motor em Python (somente biblioteca padrão) faz auditoria de cotações,
+garantia e TCO parametrizáveis por segmento e tipo, e o Apps Script alerta
+preventivas e aplica alçadas de aprovação.
+
+Todos os dados do seed são fictícios. O seed é gerado por script
+reprodutível com semente fixa (`python/gerar_seed.py`), simulando cerca de
+90 dias de operação; as datas são relativas a `CURRENT_DATE`/`now()`, então
+as views de janela retornam dados em qualquer dia de execução.
+
+## O seed em números (saída real das views)
+
+Snapshot da geração atual do seed (os valores de janela variam levemente
+com o dia da consulta, porque as datas são relativas):
+
+| Indicador | Valor |
+| --- | --- |
+| Ativos / segmentos / tipos de ativo | 34 / 12 / 9 |
+| Ordens de serviço (cerca de 90 dias) | 151 |
+| Orçamentos auditados / cotações | 63 / 189 |
+| Execuções preventivas / pneus controlados | 123 / 72 |
+| Disponibilidade média (30 dias) | 95,58% (26 de 34 ativos na meta do segmento) |
+| PMC geral | 77,78% |
+| Desvios de orçamento | 34 de 63 acima da menor cotação, 21 fora da tolerância do segmento |
+| Saving líquido da auditoria | -R$ 3.726,20 (negativo = sobrepreço) |
 
 ## Estrutura
 
@@ -21,25 +46,142 @@ dados em qualquer dia de execução.
 gestao-manutencao-ativos-frota/
 |-- README.md
 |-- LICENSE
-|-- requirements.txt                  # sem dependências: só stdlib
+|-- requirements.txt                    # sem dependências: só stdlib
 |-- sql/
-|   |-- 01_schema_manutencao_ddl.sql  # tabelas, CHECKs, FKs, índices
-|   |-- 02_seed_operacao_frota.sql    # massa fictícia com datas relativas
-|   `-- 03_views_kpi_confiabilidade.sql # views de KPI
+|   |-- 01_schema_manutencao_ddl.sql    # tabelas de referência, CHECKs, FKs
+|   |-- 02_seed_operacao_frota.sql      # seed gerado (não editar à mão)
+|   `-- 03_views_kpi_confiabilidade.sql # views de KPI por ativo/segmento/tipo
 |-- python/
-|   `-- auditoria_orcamentos_tco.py   # auditoria, garantia e TCO
+|   |-- auditoria_orcamentos_tco.py     # auditoria, garantia, TCO, metas
+|   |-- gerar_seed.py                   # gera o seed (semente fixa 42)
+|   `-- gerar_dashboard.py              # exporta views p/ dashboard e painel
 |-- tests/
-|   `-- test_auditoria_tco.py         # unittest (stdlib)
+|   |-- test_auditoria_tco.py           # unittest (stdlib)
+|   `-- test_segmentos_tipos_unidades.py # segmentos, tipos, km/horas/ciclos
+|-- docs/
+|   |-- index.html                      # dashboard estático (GitHub Pages)
+|   `-- painel-kpis.svg                 # painel gerado das views
 |-- apps_script/
 |   `-- alertas_preventiva_orcamento.gs # alertas + alçadas (Google Sheets)
 |-- scripts/
-|   `-- smoke_test.sh                 # sobe schema+seed+views e consulta
-`-- .github/workflows/ci.yml          # testes Python + PostgreSQL no CI
+|   `-- smoke_test.sh                   # sobe schema+seed+views e consulta
+`-- .github/workflows/ci.yml            # testes Python + PostgreSQL no CI
 ```
 
-## Como rodar o SQL (PostgreSQL 13+)
+## Matriz de segmentos
 
-Com um banco vazio acessível via `psql` (ajuste host/usuário/banco):
+Parâmetros em `manutencao.segmento_transporte` (SQL) e em `SEGMENTOS`
+(Python). A jornada define a base de horas da disponibilidade
+(`horas_operacao_dia x 30`); a tolerância define quando um desvio de
+orçamento vira alerta.
+
+| Segmento | Unidade predominante | Meta disponibilidade | Meta PMC | Tolerância desvio | Jornada (h/dia) | Licença especial |
+| --- | --- | --- | --- | --- | --- | --- |
+| Carga geral | km | 92% | 90% | 3% | 24 | não |
+| Fracionado | km | 93% | 92% | 3% | 18 | não |
+| Granel sólido | km | 90% | 88% | 4% | 24 | não |
+| Granel líquido e combustíveis | km | 94% | 95% | 2% | 24 | sim |
+| Refrigerado | horas | 95% | 95% | 2% | 24 | não |
+| Contêiner | km | 91% | 90% | 3% | 20 | não |
+| Carga perigosa | km | 95% | 97% | 1% | 24 | sim |
+| Veículos (cegonha) | km | 92% | 90% | 3% | 20 | não |
+| Mudanças | km | 90% | 85% | 5% | 12 | não |
+| E-commerce / last mile | km | 94% | 92% | 3% | 14 | não |
+| Frota própria | km | 93% | 90% | 3% | 16 | não |
+| TAC / agregado | km | 90% | 85% | 5% | 24 | não |
+
+## Tipos de ativo
+
+Parâmetros em `manutencao.tipo_ativo_ref` (SQL) e em `TIPOS_ATIVO`
+(Python). Placa é anulável: equipamento sem placa é identificado por
+número de série.
+
+| Tipo de ativo | Unidade padrão | Placa | Pneus (CPK) | Exemplo de plano preventivo |
+| --- | --- | --- | --- | --- |
+| Cavalo mecânico | km | sim | sim | Revisão A a cada 20.000 km / 90 dias |
+| Caminhão rígido | km | sim | sim | Revisão A a cada 15.000 km / 90 dias |
+| Carreta / semirreboque | km | sim | sim | Eixos e cubos a cada 30.000 km |
+| Implemento | ciclos | não | não | Inspeção de estrutura a cada 300 ciclos |
+| Empilhadeira | horas | não | sim (em horas) | Revisão a cada 500 h |
+| Gerador | horas | não | não | Revisão a cada 250 h |
+| Unidade de refrigeração | horas | não | não | Revisão a cada 1.000 h |
+| Van / furgão | km | sim | sim | Revisão A a cada 10.000 km |
+| Utilitário / pickup | km | sim | sim | Revisão A a cada 10.000 km |
+
+Planos preventivos são por tipo de ativo e, opcionalmente, por segmento
+(`segmento_codigo NULL` vale para todos): por exemplo, inspeção de kit de
+emergência só para cavalo de carga perigosa e inspeção de bomba/tomada de
+força só para granel líquido. O intervalo é na unidade do plano
+(km, horas ou ciclos) e/ou por dias; vence o primeiro.
+
+## Como configurar os parâmetros
+
+As views leem os parâmetros das tabelas de referência, não de constantes.
+Para calibrar metas e tolerâncias da sua operação:
+
+```sql
+-- Exemplo: apertar a meta de PMC do refrigerado e a tolerância do TAC
+UPDATE manutencao.segmento_transporte
+   SET meta_pmc_pct = 96.00
+ WHERE codigo_segmento = 'refrigerado';
+
+UPDATE manutencao.segmento_transporte
+   SET tolerancia_desvio_orcamento_pct = 4.00,
+       horas_operacao_dia = 20
+ WHERE codigo_segmento = 'tac_agregado';
+
+-- Novo plano preventivo específico de segmento
+INSERT INTO manutencao.plano_preventivo
+    (tipo_ativo_codigo, segmento_codigo, nome_revisao, unidade_uso,
+     intervalo_uso, tolerancia_uso, intervalo_dias, tolerancia_dias)
+VALUES
+    ('van', 'ecommerce_last_mile', 'Inspecao semanal de rota',
+     'km', 2500, 150, 7, 1);
+```
+
+No Python, os mesmos parâmetros vivem em `SEGMENTOS` e `TIPOS_ATIVO` em
+`python/auditoria_orcamentos_tco.py`; mantenha os dois lados alinhados.
+
+## Modelo de dados
+
+```mermaid
+erDiagram
+    SEGMENTO_TRANSPORTE ||--o{ ATIVO_FROTA : classifica
+    TIPO_ATIVO_REF ||--o{ ATIVO_FROTA : classifica
+    TIPO_ATIVO_REF ||--o{ PLANO_PREVENTIVO : define
+    SEGMENTO_TRANSPORTE |o--o{ PLANO_PREVENTIVO : "refina (opcional)"
+    ATIVO_FROTA ||--o{ ORDEM_SERVICO : recebe
+    ORDEM_SERVICO ||--o{ ORCAMENTO_PECAS_SERVICOS : gera
+    ORCAMENTO_PECAS_SERVICOS ||--o{ COTACAO : compara
+    PLANO_PREVENTIVO ||--o{ EXECUCAO_PREVENTIVA : agenda
+    ATIVO_FROTA ||--o{ EXECUCAO_PREVENTIVA : cumpre
+    ATIVO_FROTA ||--o{ PNEU_HISTORICO : usa
+```
+
+- `segmento_transporte` / `tipo_ativo_ref`: referência com parâmetros
+  (unidade predominante/padrão, metas, tolerância, jornada, placa/pneus).
+- `ativo_frota`: segmento + tipo + modelo livre, placa validada quando
+  houver, hodômetro/horímetro/ciclimetro coexistindo e
+  `unidade_uso_principal` dizendo qual contador manda no MTBF/PMC/TCO.
+- `plano_preventivo`: por tipo e segmento opcional, intervalo e tolerância
+  na unidade do plano e em dias.
+- `ordem_servico`: preventiva ou corretiva (interna/externa),
+  `uso_abertura` na unidade do ativo e `hodometro_abertura` como espelho
+  legado em km (NULL para horas/ciclos).
+- `orcamento_pecas_servicos`: item aprovado de uma OS;
+  `valor_total_aprovado` é coluna gerada; garantia por meses e por uso
+  (`garantia_uso` + `unidade_garantia`).
+- `cotacao`: uma linha por fornecedor e orçamento, CNPJ com dígitos
+  verificadores validados (`manutencao.valida_cnpj`, módulo 11).
+- `execucao_preventiva`: planejado x executado em data e uso (base do PMC).
+- `pneu_historico`: pneu por número de fogo; CPK em km ou em horas
+  (empilhadeira) via `uso_acumulado` + `unidade_uso`.
+
+FKs são `NOT NULL` com `ON DELETE RESTRICT` e índice próprio. Status e
+códigos usam snake_case sem acento, validados por CHECK/FK. Chaves são
+`GENERATED BY DEFAULT AS IDENTITY` e instantes usam `TIMESTAMPTZ`.
+
+## Como rodar o SQL (PostgreSQL 13+)
 
 ```bash
 psql -v ON_ERROR_STOP=1 -f sql/01_schema_manutencao_ddl.sql
@@ -48,81 +190,87 @@ psql -v ON_ERROR_STOP=1 -f sql/03_views_kpi_confiabilidade.sql
 
 psql -c "SELECT * FROM manutencao.vw_disponibilidade_ativo;"
 psql -c "SELECT * FROM manutencao.vw_confiabilidade_ativo;"
+psql -c "SELECT * FROM manutencao.vw_confiabilidade_segmento;"
+psql -c "SELECT * FROM manutencao.vw_confiabilidade_tipo_ativo;"
 psql -c "SELECT * FROM manutencao.vw_pmc;"
 psql -c "SELECT * FROM manutencao.vw_auditoria_orcamentos;"
 psql -c "SELECT * FROM manutencao.vw_cpk_pneus;"
+psql -c "SELECT * FROM manutencao.vw_tco_manutencao_ativo;"
 ```
 
-Ou de uma vez, usando as variáveis padrão do libpq
+Ou de uma vez, com as variáveis padrão do libpq
 (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`):
 
 ```bash
 bash scripts/smoke_test.sh
 ```
 
-## Como rodar o Python e os testes
-
-Não há dependências externas (`requirements.txt` documenta isso).
-Requer Python 3.10+.
+Para regenerar o seed (mesma saída, semente fixa) e o dashboard/painel a
+partir de um banco com as views aplicadas:
 
 ```bash
-python python/auditoria_orcamentos_tco.py   # exemplo executável
-python -m unittest discover -s tests -v     # suíte de testes
+python python/gerar_seed.py        # regrava sql/02_seed_operacao_frota.sql
+python python/gerar_dashboard.py   # injeta JSON em docs/index.html e painel
 ```
-
-## Modelo de dados (resumo)
-
-- `ativo_frota`: veículos e implementos, placa antiga (`ABC-1234`) ou
-  Mercosul (`ABC1D23`) validada por CHECK, hodômetro/horímetro >= 0.
-- `plano_preventivo`: matriz de revisão por km e dias, com tolerâncias
-  usadas no PMC.
-- `ordem_servico`: preventiva ou corretiva (interna/externa), status
-  validado, fechamento nunca anterior à abertura, OS concluída exige
-  fechamento.
-- `orcamento_pecas_servicos`: item aprovado de uma OS.
-  `valor_total_aprovado` é coluna gerada
-  (`quantidade * valor_unitario_aprovado`), nunca digitada.
-  `fornecedor_homologado` é texto (sem cadastro mestre de fornecedores
-  neste recorte).
-- `cotacao`: cotações normalizadas, uma linha por fornecedor e
-  orçamento, com CNPJ em formato válido, valor > 0 e
-  `UNIQUE (id_orcamento, fornecedor)`.
-- `execucao_preventiva`: planejado x executado de cada revisão
-  (base do PMC), com `UNIQUE (id_plano, id_ativo, data_planejada)`.
-- `pneu_historico`: pneu por número de fogo, com custo de aquisição e
-  de recapagens, sulco atual nunca maior que o inicial.
-
-FKs são `NOT NULL` com `ON DELETE RESTRICT` e índice próprio. Status e
-tipos usam valores canônicos em snake_case sem acento, validados por
-CHECK. Chaves são `GENERATED BY DEFAULT AS IDENTITY` e instantes usam
-`TIMESTAMPTZ`.
 
 ## Fórmulas dos KPIs (views)
 
 | KPI | View | Fórmula e regras |
 | --- | --- | --- |
-| Disponibilidade | `vw_disponibilidade_ativo` | Janela móvel de 30 dias, base de 720h (24h x 30). Downtime = soma de `horas_parado_oficina` apenas de OS abertas na janela e não canceladas. Resultado limitado a [0, 100]: `LEAST(100, GREATEST(0, (720 - downtime) / 720 * 100))`. |
-| MTBF (km) | `vw_confiabilidade_ativo` | Com 2+ falhas corretivas concluídas na janela: média dos intervalos de hodômetro entre falhas consecutivas (`mtbf_metodo = 'intervalos_entre_falhas'`). Com 1 falha: km rodado desde a falha (`'desde_unica_falha'`, limite inferior censurado). NULL sem falha. |
-| MTTR (h) | `vw_confiabilidade_ativo` | Média de `horas_parado_oficina` das corretivas concluídas da janela. NULL se não houve falha. |
-| PMC | `vw_pmc` | Por ativo e linha `GERAL`: execuções conformes / planejadas já vencidas (`data_planejada <= hoje`, não canceladas) x 100. Conforme = executada dentro da tolerância de km **e** de dias do plano. NULL se nada venceu ainda. |
-| Auditoria / saving | `vw_auditoria_orcamentos` | Compara o aprovado com a **menor** cotação válida. `saving = (menor cotacao - aprovado) * quantidade`; saving negativo significa sobrepreço. `flag_desvio` e o status textual (`conforme`, `desvio_acima_menor_cotacao`, `sem_cotacao`) deixam isso explícito. |
-| CPK de pneus | `vw_cpk_pneus` | `(custo_aquisicao + custo_recapagens) / km_rodado_acumulado`, com desgaste de sulco em %. NULL quando km = 0. |
+| Disponibilidade | `vw_disponibilidade_ativo` | Janela móvel de 30 dias; base = jornada do segmento x 30 (720h na operação contínua, 420h no last mile, 360h em mudanças). Downtime = `horas_parado_oficina` de OS abertas na janela e não canceladas. Limitada a [0, 100] e comparada à meta do segmento. |
+| MTBF | `vw_confiabilidade_ativo` | Na unidade principal do ativo (`mtbf_uso` + `unidade_uso`: km, horas ou ciclos). Com 2+ falhas corretivas concluídas na janela: média dos intervalos de uso entre falhas (`intervalos_entre_falhas`). Com 1 falha: uso desde a falha (`desde_unica_falha`, censurado). NULL sem falha. `mtbf_km` é o espelho legado, só para ativo em km. |
+| MTTR (h) | `vw_confiabilidade_ativo` | Média de `horas_parado_oficina` das corretivas concluídas da janela. NULL sem falha. |
+| PMC | `vw_pmc`, `vw_pmc_segmento`, `vw_pmc_tipo_ativo` | Conformes / planejadas vencidas (não canceladas) x 100, por ativo, segmento, tipo e geral. Conforme = executada dentro da tolerância de uso (na unidade do plano) **e** de dias. Comparado à meta de PMC do segmento. |
+| Confiabilidade agregada | `vw_confiabilidade_segmento`, `vw_confiabilidade_tipo_ativo` | Ativos, falhas, MTBF médio dos intervalos na unidade predominante/padrão, MTTR médio, disponibilidade média e PMC do grupo. |
+| Auditoria / saving | `vw_auditoria_orcamentos` | Compara o aprovado com a **menor** cotação. `saving = (menor - aprovado) x quantidade` (negativo = sobrepreço). `desvio_percentual` e `dentro_tolerancia_segmento` aplicam a tolerância do segmento; `flag_desvio` mantém a regra estrita. |
+| CPK de pneus | `vw_cpk_pneus` | `(custo_aquisicao + custo_recapagens) / uso_acumulado`, em R$/km ou R$/hora conforme o pneu, com desgaste de sulco em %. NULL com uso = 0. |
+| TCO de manutenção | `vw_tco_manutencao_ativo` | Custo aprovado em OS não canceladas de 90 dias dividido pelo uso rodado estimado na janela (uso atual - menor uso de abertura de OS). Aproximação sem telemetria; NULL quando não dá para estimar. |
 
-## Python: auditoria, garantia e TCO
+## Python: auditoria, garantia, TCO e metas
 
-- `auditar_orcamentos(itens)`: recebe `ItemOrcamento` (descrição,
-  quantidade, valor aprovado e cotações) e devolve, por item, menor
-  cotação, desvio unitário/total, saving, `alerta` e status. Item sem
-  cotação gera alerta `sem_cotacao`. Valores <= 0 levantam `ValueError`.
-- `verificar_garantia(data_compra, km_compra, data_atual, km_atual,
-  garantia_meses, garantia_km)`: dentro da garantia somente se dentro
-  do prazo em meses **e** do limite de km; limites inclusivos. Devolve
-  também se venceu por data, por km, a data limite e o km restante.
-- `calcular_tco(ComponentesTCO(...), km_rodado)`: soma depreciação,
-  manutenção, pneus, combustível e outros e divide pelo km do período.
-  `km_rodado <= 0` ou custo negativo levantam `ValueError`.
+```bash
+python python/auditoria_orcamentos_tco.py   # exemplo executável
+python -m unittest discover -s tests -v     # suíte de testes (44 testes)
+```
+
+- `auditar_orcamentos(itens, segmento=None, tolerancia_desvio_pct=None)`:
+  compara cada item com a menor cotação. Com segmento (no item ou na
+  chamada), desvio percentual dentro da tolerância do segmento não alerta
+  (`desvio_dentro_tolerancia_segmento`); sem segmento, a tolerância é zero
+  e qualquer desvio alerta, como na regra original. Sem cotação gera
+  alerta `sem_cotacao`. Valores <= 0 e códigos desconhecidos levantam
+  `ValueError`.
+- `verificar_garantia(...)`: garantia clássica em km.
+  `verificar_garantia_uso(..., unidade_uso="horas"|"ciclos"|"km")`: mesma
+  regra em qualquer unidade - dentro somente se dentro do prazo em meses
+  **e** do limite de uso, limites inclusivos.
+- `calcular_tco(ComponentesTCO(...), km_rodado=...)`: TCO por km clássico.
+  Generalizado: `calcular_tco(comp, uso_periodo=4200, segmento="refrigerado",
+  tipo_ativo_codigo="unidade_refrigeracao")` devolve R$/hora, com a unidade
+  vinda do tipo, depois do segmento, depois "km". Componentes incluem
+  depreciação, manutenção, pneus, combustível/energia, seguros e impostos
+  e outros.
+- `avaliar_metas_segmento(segmento, disponibilidade_pct, pmc_pct)`:
+  compara o realizado com as metas do segmento.
+- `SEGMENTOS` / `TIPOS_ATIVO`: catálogos espelhando as tabelas de
+  referência do SQL.
 
 Dinheiro usa `Decimal`; nenhuma função imprime ou altera as entradas.
+
+## Dashboard (GitHub Pages)
+
+`docs/index.html` é um dashboard estático em HTML/CSS/JS puro, sem
+dependência externa ou paga: cartões de KPI, gráficos de disponibilidade
+e PMC por segmento contra a meta, confiabilidade por tipo de ativo,
+ativos com menor disponibilidade e simuladores interativos de TCO e de
+auditoria de orçamentos (com os presets de tolerância/unidade de cada
+segmento). Os dados ficam embutidos em JSON gerado das views por
+`python/gerar_dashboard.py`.
+
+Para publicar: no GitHub, abra **Settings > Pages**, em
+**Build and deployment** escolha **Deploy from a branch**, branch
+`main`, pasta `/docs`, e salve. A demonstração fica em
+https://railodsouza.github.io/gestao-manutencao-ativos-frota/
 
 ## Apps Script: alertas e alçadas
 
@@ -130,8 +278,7 @@ Dinheiro usa `Decimal`; nenhuma função imprime ou altera as entradas.
 planilha Google Sheets pelos cabeçalhos
 `codigo, km_atual, proxima_revisao_km, tolerancia_km, ultimo_alerta`:
 
-- revisão **vencida** (`km_atual >= proxima_revisao_km`) e revisão
-  **próxima** (restam até `tolerancia_km`) geram e-mails distintos;
+- revisão **vencida** e revisão **próxima** geram e-mails distintos;
 - após alertar, grava a data em `ultimo_alerta` e não realerta o mesmo
   ativo por 7 dias (configurável em `CONFIG`);
 - erro em uma linha é registrado e não interrompe as demais;
@@ -139,34 +286,41 @@ planilha Google Sheets pelos cabeçalhos
   e classifica o orçamento nos tetos de supervisor/gerente/diretoria.
 
 Ajuste `CONFIG.destinatario` e os tetos, e agende
-`verificarAlertasPreventivas` em um acionador diário.
+`verificarAlertasPreventivas` em um acionador diário. Observação: o Apps
+Script continua orientado a km (planilha de veículos); ativos em
+horas/ciclos são acompanhados pelo SQL/Python.
 
 ## CI
 
-O CI está ativo (`.github/workflows/ci.yml`, GitHub Actions) e roda em push/PR: testes Python com
-`unittest` e, com um serviço PostgreSQL 16, aplica os SQL 01 a 03 e
-consulta todas as views.
+O CI está ativo (`.github/workflows/ci.yml`, GitHub Actions) e roda em
+push/PR: exemplo e testes Python com `unittest` e, com um serviço
+PostgreSQL 16, aplica os SQL 01 a 03, consulta as views de KPI e confere a
+validação de CNPJ e o MTBF por intervalos do ativo 2 (8.000 km).
 
 ## Limitações conhecidas
 
-- MTBF usa os hodômetros de abertura das OS corretivas: com 2+
-  falhas na janela é a média dos intervalos entre falhas; com 1 falha
-  é o km desde a falha (censurado). Sem telemetria, intervalos que
-  começaram antes da janela não entram, e o hodômetro depende do
-  lançamento correto na abertura da OS.
-- Disponibilidade usa base fixa de 720h por ativo na janela, sem
-  calendário operacional (feriados, jornada) nem prorrateio de OS que
-  começou antes da janela.
+- MTBF usa os contadores de abertura das OS corretivas: com 2+ falhas na
+  janela é a média dos intervalos; com 1 falha é o uso desde a falha
+  (censurado). Sem telemetria, intervalos começados antes da janela não
+  entram, e o contador depende do lançamento correto na abertura da OS.
+  MTBF de unidades diferentes (km x horas x ciclos) não é comparável.
+- Disponibilidade usa a jornada do segmento como base, sem calendário
+  operacional fino (feriados, escala) nem prorrateio de OS começada antes
+  da janela.
+- TCO de manutenção da view estima o uso da janela a partir das OS, sem
+  telemetria nem custos fora de orçamento aprovado (combustível, pneus e
+  depreciação entram pelo motor Python, não pela view).
 - `fornecedor_homologado` é texto livre; um cadastro mestre de
   fornecedores com CNPJ único é o próximo passo natural.
-- CNPJ é validado quanto a formato e dígitos verificadores
-  (`manutencao.valida_cnpj`, módulo 11, rejeita dígitos repetidos).
-  Isso não comprova existência nem situação cadastral na Receita.
-- Pneu em estoque continua vinculado a um ativo (`id_ativo_atual`
-  NOT NULL); um estoque central pediria FK anulável ou tabela de
-  movimentação de pneus.
-- O Apps Script depende de hodômetro lançado na planilha; não há
-  integração com telemetria nem com o PostgreSQL neste recorte.
+- CNPJ é validado quanto a formato e dígitos verificadores. Isso não
+  comprova existência nem situação cadastral na Receita.
+- Pneu em estoque continua vinculado a um ativo; um estoque central
+  pediria FK anulável ou tabela de movimentação de pneus.
+- Os parâmetros por segmento (metas, tolerâncias, jornadas) são pontos de
+  partida de portfólio, não benchmarks de mercado; calibre com o histórico
+  da operação antes de usar como meta contratual.
+- O dashboard mostra um snapshot do seed fictício, não dados ao vivo;
+  regere com `python/gerar_dashboard.py` após reaplicar o SQL.
 
 ## Estudo de caso
 
@@ -175,20 +329,28 @@ estruturado vira custo invisível: orçamento aprovado acima da menor cotação,
 preventiva vencida sem alerta e pneu sem custo por km conhecido. Na minha
 experiência como supervisor de torre de controle multirregional (cerca de
 120 veículos, 14 bases, 35.000 m³/mês) e com auditoria de fretes, o padrão
-se repete: o que não é medido com regra explícita não é auditável.
+se repete: o que não é medido com regra explícita não é auditável. E a
+operação real não é só cavalo e carreta em km: tem empilhadeira e
+frigorífico contando horas, implemento contando ciclos, e segmentos com
+exigências muito diferentes, da carga perigosa ao last mile.
 
 **Decisão.** Modelar o domínio em PostgreSQL com regras no banco, não na
-planilha: cotações normalizadas com auditoria contra a menor cotação,
-validações de domínio e de CNPJ, e KPIs calculados em views com janela de
-30 dias (disponibilidade, MTBF, MTTR, PMC e CPK de pneus). Python audita
-cotações, garantia e TCO; Apps Script alerta preventiva por hodômetro e
-aplica alçadas de aprovação.
+planilha: tabelas de referência de segmento e tipo de ativo com metas,
+tolerâncias e jornada próprias; unidade de uso genérica (km, horas,
+ciclos) em planos, OS, execuções, garantia e pneus; cotações normalizadas
+com auditoria contra a menor cotação e tolerância por segmento; KPIs em
+views por ativo, segmento e tipo. Python audita cotações, garantia e TCO
+na unidade de cada ativo; Apps Script alerta preventiva e aplica alçadas;
+um dashboard estático publica o resultado.
 
 **Resultado.** Um recorte executável e testado dessas regras: schema, seed
-e views rodam de ponta a ponta no CI, com 17 testes Python. Os dados do
-repositório são fictícios e servem para demonstrar o cálculo, não são
-resultados de uma operação real. O painel no topo mostra a saída real das
-views sobre esse seed.
+reprodutível de cerca de 90 dias com 34 ativos de 12 segmentos e 9 tipos,
+views e 44 testes Python rodando no CI com PostgreSQL real. No snapshot do
+seed, a disponibilidade média é de 95,58% e o PMC geral de 77,78%, e a
+auditoria aponta 21 orçamentos com desvio fora da tolerância do segmento.
+Os dados são fictícios e servem para demonstrar o cálculo, não são
+resultados de uma operação real. O painel no topo e o dashboard mostram a
+saída real das views sobre esse seed.
 
 ## Licença
 

@@ -18,6 +18,10 @@ psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_confiabilidade_ativo ORD
 psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_pmc ORDER BY codigo_ativo;"
 psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_auditoria_orcamentos ORDER BY id_orcamento;"
 psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_cpk_pneus ORDER BY numero_fogo;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_confiabilidade_segmento ORDER BY codigo_segmento;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_confiabilidade_tipo_ativo ORDER BY codigo_tipo;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_pmc_segmento ORDER BY codigo_segmento;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_tco_manutencao_ativo ORDER BY codigo_ativo;"
 
 psql -v ON_ERROR_STOP=1 -c "SELECT manutencao.valida_cnpj('11.111.111/0001-91') AS cnpj_valido, manutencao.valida_cnpj('11.111.111/1111-11') AS cnpj_repetido;"
 
