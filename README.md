@@ -1,5 +1,9 @@
 # SIGMA-Frota | Gestão de Manutenção de Ativos de Frota
 
+[![CI](https://github.com/railodsouza/gestao-manutencao-ativos-frota/actions/workflows/ci.yml/badge.svg)](https://github.com/railodsouza/gestao-manutencao-ativos-frota/actions/workflows/ci.yml)
+
+![Painel de KPIs de confiabilidade gerado das views sobre o seed de exemplo](docs/painel-kpis.svg)
+
 Projeto de portfólio de **gestão de manutenção de frota pesada**: modelo
 relacional em PostgreSQL com KPIs de confiabilidade (disponibilidade,
 MTBF, MTTR, PMC, CPK de pneus e auditoria de orçamentos), motor em
@@ -163,6 +167,28 @@ consulta todas as views.
   movimentação de pneus.
 - O Apps Script depende de hodômetro lançado na planilha; não há
   integração com telemetria nem com o PostgreSQL neste recorte.
+
+## Estudo de caso
+
+**Problema.** Em operação de frota pesada, manutenção corretiva sem registro
+estruturado vira custo invisível: orçamento aprovado acima da menor cotação,
+preventiva vencida sem alerta e pneu sem custo por km conhecido. Na minha
+experiência como supervisor de torre de controle multirregional (cerca de
+120 veículos, 14 bases, 35.000 m³/mês) e com auditoria de fretes, o padrão
+se repete: o que não é medido com regra explícita não é auditável.
+
+**Decisão.** Modelar o domínio em PostgreSQL com regras no banco, não na
+planilha: cotações normalizadas com auditoria contra a menor cotação,
+validações de domínio e de CNPJ, e KPIs calculados em views com janela de
+30 dias (disponibilidade, MTBF, MTTR, PMC e CPK de pneus). Python audita
+cotações, garantia e TCO; Apps Script alerta preventiva por hodômetro e
+aplica alçadas de aprovação.
+
+**Resultado.** Um recorte executável e testado dessas regras: schema, seed
+e views rodam de ponta a ponta no CI, com 17 testes Python. Os dados do
+repositório são fictícios e servem para demonstrar o cálculo, não são
+resultados de uma operação real. O painel no topo mostra a saída real das
+views sobre esse seed.
 
 ## Licença
 
