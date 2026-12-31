@@ -139,7 +139,7 @@ Ajuste `CONFIG.destinatario` e os tetos, e agende
 
 ## CI
 
-O workflow de CI (`.github/workflows/ci.yml`, pronto para ativar assim que a permissão de workflows do GitHub App for concedida) roda em push/PR: testes Python com
+O workflow de CI (`.github/workflows/ci.yml`, ainda não enviado: o GitHub App do Muse não tem a permissão **Workflows**, e o envio retorna `403 Resource not accessible by integration`. Para ativar, o dono da conta precisa conceder a permissão de workflows à instalação do app em github.com/settings/installations, ou criar o arquivo `.github/workflows/ci.yml` pela interface web do repositório com o conteúdo preparado) roda em push/PR: testes Python com
 `unittest` e, com um serviço PostgreSQL 16, aplica os SQL 01 a 03 e
 consulta todas as views.
 
