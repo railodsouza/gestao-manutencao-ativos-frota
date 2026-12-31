@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Smoke test local: aplica schema, seed e views em um banco PostgreSQL
+# vazio e consulta todas as views de KPI.
+#
+# Conexao pelas variaveis padrao do libpq, por exemplo:
+#   PGHOST=localhost PGUSER=sigma PGPASSWORD=sigma PGDATABASE=sigma_frota \
+#     bash scripts/smoke_test.sh
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+psql -v ON_ERROR_STOP=1 -f sql/01_schema_manutencao_ddl.sql
+psql -v ON_ERROR_STOP=1 -f sql/02_seed_operacao_frota.sql
+psql -v ON_ERROR_STOP=1 -f sql/03_views_kpi_confiabilidade.sql
+
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_disponibilidade_ativo ORDER BY codigo_ativo;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_confiabilidade_ativo ORDER BY codigo_ativo;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_pmc ORDER BY codigo_ativo;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_auditoria_orcamentos ORDER BY id_orcamento;"
+psql -v ON_ERROR_STOP=1 -c "SELECT * FROM manutencao.vw_cpk_pneus ORDER BY numero_fogo;"
+
+echo "Smoke test OK."

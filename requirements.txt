@@ -1,1 +1,2 @@
-# Sem dependencias externas: apenas biblioteca padrao do Python 3.
+# Sem dependencias externas: o modulo Python usa apenas a biblioteca
+# padrao (Decimal, dataclasses, datetime, calendar). Requer Python 3.10+.

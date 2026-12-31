@@ -1,63 +1,166 @@
-# 🛠️ **SIGMA-Frota | Sistema Integrado de Gestão de Manutenção & Ativos**
+# SIGMA-Frota | Gestão de Manutenção de Ativos de Frota
 
-Arquitetura ponta a ponta de **Engenharia de Confiabilidade Mecânica, Controladoria de Ativos e Governança de Custos de Frota**. O projeto substitui a manutenção reativa e o descontrole de oficinas terceirizadas por um modelo relacional auditável, automações preventivas baseadas em hodômetro/telemetria e um motor rigoroso de auditoria de orçamentos e TCO (*Total Cost of Ownership*).
+Projeto de portfólio de **gestão de manutenção de frota pesada**: modelo
+relacional em PostgreSQL com KPIs de confiabilidade (disponibilidade,
+MTBF, MTTR, PMC, CPK de pneus e auditoria de orçamentos), motor em
+Python (somente biblioteca padrão) para auditoria de cotações, garantia
+e TCO, e automação em Google Apps Script para alertas preventivos por
+hodômetro e alçadas de aprovação.
 
----
+Todos os dados do seed são fictícios. As datas do seed são relativas a
+`CURRENT_DATE`/`now()`, então as views de janela de 30 dias retornam
+dados em qualquer dia de execução.
 
-### 🚨 **O Desafio Econômico no Transporte Rodoviário**
-
-Em frotas pesadas, a manutenção mal gerida corrói silenciosamente a margem operacional:
-
-* **O Custo do "Dia Parado" (*Downtime*):** Cada dia de um conjunto cavalo + carreta parado na oficina custa cerca de **R$ 716 em custos fixos e afundados** (sem gerar receita e consumindo capital).
-* **O Abismo Reativo:** Enquanto uma frota com gestão preventiva gasta entre **R$ 0,30 e R$ 0,50/km**, uma quebra corretiva em rota (socorro emergencial, guincho, transbordo e diária) custa até **5× mais**, destruindo o **OTIF** e o fluxo de caixa.
-* **Cegueira em Orçamentos:** A ausência de cotações comparativas obrigatórias (*Three-Way Match*) e auditoria de Tempario (Homem-Hora) abre espaço para sobrepreço em oficinas terceiras e perda de prazos de **garantia de peças**.
-
----
-
-### 🏗️ **Arquitetura Integrada da Solução (Modern Data Stack)**
-
-O ecossistema foi desenhado conectando a operação diária à diretoria executiva:
-
-1. **Camada de Captura & Automação (`apps_script/` & Google Sheets):**
-   * Lançamento ágil de ordens de serviço e cotações na ponta.
-   * Varredura diária disparando alertas preventivos automáticos de hodômetro e travando alçadas de aprovação financeira.
-2. **Camada de Dados Relacional (`sql/` & PostgreSQL):**
-   * Modelagem normalizada imutável (`ativo_frota`, `plano_preventivo`, `ordem_servico`, `orcamento_pecas_servicos`, `pneu_historico`).
-   * *Views* analíticas calculando em tempo real Uptime, MTBF, MTTR, CPK de Pneus e *Saving*.
-3. **Camada de Inteligência (`python/`):**
-   * Motor automatizado de *Three-Way Match*, validação de prazos de garantia e modelagem de TCO.
----
-
-### 📂 **Estrutura do Repositório**
+## Estrutura
 
 ```text
 gestao-manutencao-ativos-frota/
-├── README.md
-├── LICENSE
-├── requirements.txt
-├── sql/
-│   ├── 01_schema_manutencao_ddl.sql       # Schema relacional, chaves estrangeiras e restrições
-│   ├── 02_seed_operacao_frota.sql         # Massa de dados operacionais para testes e simulações
-│   └── 03_views_kpi_confiabilidade.sql    # Views analíticas (MTBF, MTTR, Disponibilidade, CPK, Saving)
-├── apps_script/
-│   └── alertas_preventiva_orcamento.gs    # Gatilho de hodômetro e fluxo de aprovação de alçadas
-└── python/
-    └── auditoria_orcamentos_tco.py        # Motor de auditoria de cotações, garantia e cálculo de TCO
+|-- README.md
+|-- LICENSE
+|-- requirements.txt                  # sem dependências: só stdlib
+|-- sql/
+|   |-- 01_schema_manutencao_ddl.sql  # tabelas, CHECKs, FKs, índices
+|   |-- 02_seed_operacao_frota.sql    # massa fictícia com datas relativas
+|   `-- 03_views_kpi_confiabilidade.sql # views de KPI
+|-- python/
+|   `-- auditoria_orcamentos_tco.py   # auditoria, garantia e TCO
+|-- tests/
+|   `-- test_auditoria_tco.py         # unittest (stdlib)
+|-- apps_script/
+|   `-- alertas_preventiva_orcamento.gs # alertas + alçadas (Google Sheets)
+|-- scripts/
+|   `-- smoke_test.sh                 # sobe schema+seed+views e consulta
+`-- .github/workflows/ci.yml          # testes Python + PostgreSQL no CI
 ```
 
----
+## Como rodar o SQL (PostgreSQL 13+)
 
-### 📊 **Dicionário de Indicadores (KPIs de Manutenção)**
+Com um banco vazio acessível via `psql` (ajuste host/usuário/banco):
 
-| Indicador | Regra de Negócio & Fórmula | Meta de Classe Mundial | Impacto no Negócio |
-| :--- | :--- | :--- | :--- |
-| **Disponibilidade Mecânica** | (Horas Totais − Horas Parado) ÷ Horas Totais × 100 | ≥ 95% | Assegura capacidade instalada para atender a malha sem recorrer a fretes terceirizados de alto custo. |
-| **MTBF** *(Tempo Médio Entre Falhas)* | KM Total Rodado ÷ Nº de Falhas em Rota | > 45.000 km | Mensura a confiabilidade estrutural da frota e a eficácia da manutenção preventiva. |
-| **MTTR** *(Tempo Médio Para Reparo)* | Horas Totais de Reparo ÷ Nº de Ocorrências | < 6 horas | Avalia a agilidade da oficina, disponibilidade de peças críticas e eficiência da mão de obra. |
-| **PMC** *(Preventive Maintenance Compliance)* | Revisões Realizadas no Prazo ÷ Total Planejado × 100 | ≥ 90% | Inverte a curva de custos operacionais, eliminando surpresas e socorros rodoviários. |
-| **CPK de Manutenção & Pneus** | (Peças + Mão de Obra + Pneus + Socorros) ÷ KM Rodado | Benchmark por frota | Alimenta diretamente o modelo de formação de preço de frete e margem de contribuição. |
+```bash
+psql -v ON_ERROR_STOP=1 -f sql/01_schema_manutencao_ddl.sql
+psql -v ON_ERROR_STOP=1 -f sql/02_seed_operacao_frota.sql
+psql -v ON_ERROR_STOP=1 -f sql/03_views_kpi_confiabilidade.sql
 
----
+psql -c "SELECT * FROM manutencao.vw_disponibilidade_ativo;"
+psql -c "SELECT * FROM manutencao.vw_confiabilidade_ativo;"
+psql -c "SELECT * FROM manutencao.vw_pmc;"
+psql -c "SELECT * FROM manutencao.vw_auditoria_orcamentos;"
+psql -c "SELECT * FROM manutencao.vw_cpk_pneus;"
+```
+
+Ou de uma vez, usando as variáveis padrão do libpq
+(`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`):
+
+```bash
+bash scripts/smoke_test.sh
+```
+
+## Como rodar o Python e os testes
+
+Não há dependências externas (`requirements.txt` documenta isso).
+Requer Python 3.10+.
+
+```bash
+python python/auditoria_orcamentos_tco.py   # exemplo executável
+python -m unittest discover -s tests -v     # suíte de testes
+```
+
+## Modelo de dados (resumo)
+
+- `ativo_frota`: veículos e implementos, placa antiga (`ABC-1234`) ou
+  Mercosul (`ABC1D23`) validada por CHECK, hodômetro/horímetro >= 0.
+- `plano_preventivo`: matriz de revisão por km e dias, com tolerâncias
+  usadas no PMC.
+- `ordem_servico`: preventiva ou corretiva (interna/externa), status
+  validado, fechamento nunca anterior à abertura, OS concluída exige
+  fechamento.
+- `orcamento_pecas_servicos`: item aprovado de uma OS.
+  `valor_total_aprovado` é coluna gerada
+  (`quantidade * valor_unitario_aprovado`), nunca digitada.
+  `fornecedor_homologado` é texto (sem cadastro mestre de fornecedores
+  neste recorte).
+- `cotacao`: cotações normalizadas, uma linha por fornecedor e
+  orçamento, com CNPJ em formato válido, valor > 0 e
+  `UNIQUE (id_orcamento, fornecedor)`.
+- `execucao_preventiva`: planejado x executado de cada revisão
+  (base do PMC), com `UNIQUE (id_plano, id_ativo, data_planejada)`.
+- `pneu_historico`: pneu por número de fogo, com custo de aquisição e
+  de recapagens, sulco atual nunca maior que o inicial.
+
+FKs são `NOT NULL` com `ON DELETE RESTRICT` e índice próprio. Status e
+tipos usam valores canônicos em snake_case sem acento, validados por
+CHECK. Chaves são `GENERATED BY DEFAULT AS IDENTITY` e instantes usam
+`TIMESTAMPTZ`.
+
+## Fórmulas dos KPIs (views)
+
+| KPI | View | Fórmula e regras |
+| --- | --- | --- |
+| Disponibilidade | `vw_disponibilidade_ativo` | Janela móvel de 30 dias, base de 720h (24h x 30). Downtime = soma de `horas_parado_oficina` apenas de OS abertas na janela e não canceladas. Resultado limitado a [0, 100]: `LEAST(100, GREATEST(0, (720 - downtime) / 720 * 100))`. |
+| MTBF (km) | `vw_confiabilidade_ativo` | `(hodometro_atual - menor hodometro de abertura das corretivas concluidas da janela) / numero de falhas corretivas concluidas na janela`. NULL se não houve falha. |
+| MTTR (h) | `vw_confiabilidade_ativo` | Média de `horas_parado_oficina` das corretivas concluídas da janela. NULL se não houve falha. |
+| PMC | `vw_pmc` | Por ativo e linha `GERAL`: execuções conformes / planejadas já vencidas (`data_planejada <= hoje`, não canceladas) x 100. Conforme = executada dentro da tolerância de km **e** de dias do plano. NULL se nada venceu ainda. |
+| Auditoria / saving | `vw_auditoria_orcamentos` | Compara o aprovado com a **menor** cotação válida. `saving = (menor cotacao - aprovado) * quantidade`; saving negativo significa sobrepreço. `flag_desvio` e o status textual (`conforme`, `desvio_acima_menor_cotacao`, `sem_cotacao`) deixam isso explícito. |
+| CPK de pneus | `vw_cpk_pneus` | `(custo_aquisicao + custo_recapagens) / km_rodado_acumulado`, com desgaste de sulco em %. NULL quando km = 0. |
+
+## Python: auditoria, garantia e TCO
+
+- `auditar_orcamentos(itens)`: recebe `ItemOrcamento` (descrição,
+  quantidade, valor aprovado e cotações) e devolve, por item, menor
+  cotação, desvio unitário/total, saving, `alerta` e status. Item sem
+  cotação gera alerta `sem_cotacao`. Valores <= 0 levantam `ValueError`.
+- `verificar_garantia(data_compra, km_compra, data_atual, km_atual,
+  garantia_meses, garantia_km)`: dentro da garantia somente se dentro
+  do prazo em meses **e** do limite de km; limites inclusivos. Devolve
+  também se venceu por data, por km, a data limite e o km restante.
+- `calcular_tco(ComponentesTCO(...), km_rodado)`: soma depreciação,
+  manutenção, pneus, combustível e outros e divide pelo km do período.
+  `km_rodado <= 0` ou custo negativo levantam `ValueError`.
+
+Dinheiro usa `Decimal`; nenhuma função imprime ou altera as entradas.
+
+## Apps Script: alertas e alçadas
+
+`apps_script/alertas_preventiva_orcamento.gs` lê a aba **Frota** de uma
+planilha Google Sheets pelos cabeçalhos
+`codigo, km_atual, proxima_revisao_km, tolerancia_km, ultimo_alerta`:
+
+- revisão **vencida** (`km_atual >= proxima_revisao_km`) e revisão
+  **próxima** (restam até `tolerancia_km`) geram e-mails distintos;
+- após alertar, grava a data em `ultimo_alerta` e não realerta o mesmo
+  ativo por 7 dias (configurável em `CONFIG`);
+- erro em uma linha é registrado e não interrompe as demais;
+- `validarAlcadaOrcamento(valor)` rejeita valor <= 0, NaN ou não finito
+  e classifica o orçamento nos tetos de supervisor/gerente/diretoria.
+
+Ajuste `CONFIG.destinatario` e os tetos, e agende
+`verificarAlertasPreventivas` em um acionador diário.
+
+## CI
+
+`.github/workflows/ci.yml` roda em push/PR: testes Python com
+`unittest` e, com um serviço PostgreSQL 16, aplica os SQL 01 a 03 e
+consulta todas as views.
+
+## Limitações conhecidas
+
+- MTBF é uma aproximação sem tabela de telemetria/histórico de
+  hodômetro: usa o hodômetro atual e o da primeira falha da janela.
+  Com telemetria, o ideal é km rodado real do período / número de
+  falhas.
+- Disponibilidade usa base fixa de 720h por ativo na janela, sem
+  calendário operacional (feriados, jornada) nem prorrateio de OS que
+  começou antes da janela.
+- `fornecedor_homologado` é texto livre; um cadastro mestre de
+  fornecedores com CNPJ único é o próximo passo natural.
+- CNPJ é validado apenas quanto ao formato, não quanto aos dígitos
+  verificadores.
+- Pneu em estoque continua vinculado a um ativo (`id_ativo_atual`
+  NOT NULL); um estoque central pediria FK anulável ou tabela de
+  movimentação de pneus.
+- O Apps Script depende de hodômetro lançado na planilha; não há
+  integração com telemetria nem com o PostgreSQL neste recorte.
 
 ## Licença
 
