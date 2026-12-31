@@ -139,7 +139,7 @@ Ajuste `CONFIG.destinatario` e os tetos, e agende
 
 ## CI
 
-`.github/workflows/ci.yml` roda em push/PR: testes Python com
+O workflow de CI (`.github/workflows/ci.yml`, pronto para ativar assim que a permissão de workflows do GitHub App for concedida) roda em push/PR: testes Python com
 `unittest` e, com um serviço PostgreSQL 16, aplica os SQL 01 a 03 e
 consulta todas as views.
 
