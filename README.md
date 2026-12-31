@@ -5,7 +5,7 @@
 ![Painel de KPIs de confiabilidade gerado das views sobre o seed generalizado](docs/painel-kpis.svg)
 
 **Demonstração:** [dashboard de confiabilidade](https://railodsouza.github.io/gestao-manutencao-ativos-frota/)
-(GitHub Pages, a partir de `docs/index.html`; ver ativação em
+(GitHub Pages, a partir de `docs/index.html`; detalhes em
 [Dashboard](#dashboard-github-pages)).
 
 Projeto de portfólio de **gestão de manutenção de frota adequado a todos os
@@ -267,10 +267,9 @@ auditoria de orçamentos (com os presets de tolerância/unidade de cada
 segmento). Os dados ficam embutidos em JSON gerado das views por
 `python/gerar_dashboard.py`.
 
-Para publicar: no GitHub, abra **Settings > Pages**, em
-**Build and deployment** escolha **Deploy from a branch**, branch
-`main`, pasta `/docs`, e salve. A demonstração fica em
+A demonstração está publicada em
 https://railodsouza.github.io/gestao-manutencao-ativos-frota/
+via GitHub Pages (branch `main`, pasta `/docs`).
 
 ## Apps Script: alertas e alçadas
 
