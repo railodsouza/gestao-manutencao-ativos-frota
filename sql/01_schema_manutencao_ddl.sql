@@ -16,6 +16,39 @@
 
 CREATE SCHEMA IF NOT EXISTS manutencao;
 
+CREATE OR REPLACE FUNCTION manutencao.valida_cnpj(p_cnpj TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql IMMUTABLE STRICT
+AS $$
+DECLARE
+    d TEXT := regexp_replace(p_cnpj, '[^0-9]', '', 'g');
+    pesos CONSTANT INT[] := ARRAY[6,5,4,3,2,9,8,7,6,5,4,3,2];
+    soma INT;
+    resto INT;
+    i INT;
+BEGIN
+    IF length(d) <> 14 OR d ~ '^(.)\1{13}$' THEN
+        RETURN FALSE;
+    END IF;
+    soma := 0;
+    FOR i IN 1..12 LOOP
+        soma := soma + substr(d, i, 1)::INT * pesos[i + 1];
+    END LOOP;
+    resto := soma % 11;
+    IF (CASE WHEN resto < 2 THEN 0 ELSE 11 - resto END)
+       <> substr(d, 13, 1)::INT THEN
+        RETURN FALSE;
+    END IF;
+    soma := 0;
+    FOR i IN 1..13 LOOP
+        soma := soma + substr(d, i, 1)::INT * pesos[i];
+    END LOOP;
+    resto := soma % 11;
+    RETURN (CASE WHEN resto < 2 THEN 0 ELSE 11 - resto END)
+           = substr(d, 14, 1)::INT;
+END;
+$$;
+
 -- ---------------------------------------------------------------------
 -- 1. Ativos da frota (cavalos mecanicos, carretas, implementos)
 -- ---------------------------------------------------------------------
@@ -156,10 +189,12 @@ CREATE TABLE manutencao.cotacao (
     prazo_dias     INT NOT NULL DEFAULT 0,                    -- prazo de entrega/execucao
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-    -- CNPJ formatado (00.000.000/0000-00) ou somente digitos (14)
-    CONSTRAINT ck_cot_cnpj_formato
-        CHECK (cnpj ~ '^[0-9]{2}\.[0-9]{3}\.[0-9]{3}/[0-9]{4}-[0-9]{2}$'
-               OR cnpj ~ '^[0-9]{14}$'),
+    -- CNPJ formatado ou somente digitos, com digitos verificadores
+    -- validos (funcao manutencao.valida_cnpj, modulo 11)
+    CONSTRAINT ck_cot_cnpj_valido
+        CHECK ((cnpj ~ '^[0-9]{2}\.[0-9]{3}\.[0-9]{3}/[0-9]{4}-[0-9]{2}$'
+                OR cnpj ~ '^[0-9]{14}$')
+               AND manutencao.valida_cnpj(cnpj)),
     CONSTRAINT ck_cot_valor_positivo  CHECK (valor_unitario > 0),
     CONSTRAINT ck_cot_prazo_valido    CHECK (prazo_dias >= 0),
     CONSTRAINT uq_cot_orcamento_fornecedor UNIQUE (id_orcamento, fornecedor)

@@ -6,11 +6,13 @@
 -- - Disponibilidade: janela movel de 30 dias, base de 720h (24h x 30),
 --   downtime apenas de OS abertas na janela e nao canceladas,
 --   resultado limitado ao intervalo [0, 100].
--- - MTBF_km: (hodometro_atual - menor hodometro de abertura das
---   corretivas concluidas da janela) / numero de falhas corretivas
---   concluidas na janela. E uma aproximacao defensavel sem tabela de
---   telemetria: mede o km rodado desde a primeira falha da janela.
---   NULL quando nao houve falha (sem denominador).
+-- - MTBF_km: com 2+ falhas corretivas concluidas na janela, e a media
+--   dos intervalos de hodometro entre falhas consecutivas
+--   (metodo 'intervalos_entre_falhas', o calculo classico). Com 1 falha,
+--   cai para a aproximacao (hodometro_atual - hodometro da falha)
+--   (metodo 'desde_unica_falha'): e um limite inferior censurado, pois
+--   o proximo intervalo ainda nao terminou. NULL sem falha. A coluna
+--   mtbf_metodo deixa explicito qual calculo gerou o numero.
 -- - MTTR_h: media de horas_parado_oficina das corretivas concluidas
 --   da janela. NULL quando nao houve falha.
 -- - PMC: execucoes conformes / execucoes planejadas ja vencidas
@@ -51,33 +53,70 @@ GROUP BY a.id_ativo, a.codigo_ativo, a.placa, a.tipo_ativo;
 -- ---------------------------------------------------------------------
 -- 2. Confiabilidade por ativo: MTBF (km) e MTTR (h), janela de 30 dias
 --    Somente corretivas concluidas contam como falha.
+--    MTBF com 2+ falhas = media dos intervalos de hodometro entre
+--    falhas consecutivas. Com 1 falha = km desde a falha (censurado).
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW manutencao.vw_confiabilidade_ativo AS
+WITH falhas AS (
+    SELECT
+        os.id_ativo,
+        os.hodometro_abertura,
+        os.horas_parado_oficina,
+        LAG(os.hodometro_abertura) OVER (
+            PARTITION BY os.id_ativo
+            ORDER BY os.hodometro_abertura, os.data_abertura, os.id_os
+        ) AS hodometro_falha_anterior
+    FROM manutencao.ordem_servico os
+    WHERE os.tipo_manutencao IN ('corretiva_interna', 'corretiva_externa')
+      AND os.status_os = 'concluida'
+      AND os.data_abertura >= now() - INTERVAL '30 days'
+      AND os.data_abertura <= now()
+),
+resumo AS (
+    SELECT
+        id_ativo,
+        COUNT(*)                                        AS falhas,
+        AVG(horas_parado_oficina)                       AS mttr_horas,
+        AVG(hodometro_abertura - hodometro_falha_anterior)
+            FILTER (WHERE hodometro_falha_anterior IS NOT NULL
+                      AND hodometro_abertura > hodometro_falha_anterior)
+                                                        AS mtbf_intervalos_km,
+        COUNT(*) FILTER (WHERE hodometro_falha_anterior IS NOT NULL
+                           AND hodometro_abertura > hodometro_falha_anterior)
+                                                        AS intervalos_medidos,
+        MAX(hodometro_abertura)                         AS hodometro_ultima_falha
+    FROM falhas
+    GROUP BY id_ativo
+)
 SELECT
     a.id_ativo,
     a.codigo_ativo,
     a.placa,
     (now() - INTERVAL '30 days') AS janela_inicio,
     now()                        AS janela_fim,
-    COUNT(os.id_os)              AS falhas_corretivas_concluidas,
+    COALESCE(r.falhas, 0)        AS falhas_corretivas_concluidas,
+    COALESCE(r.intervalos_medidos, 0) AS intervalos_entre_falhas,
     CASE
-        WHEN COUNT(os.id_os) = 0 THEN NULL
-        WHEN a.hodometro_atual - MIN(os.hodometro_abertura) <= 0 THEN NULL
-        ELSE ROUND((a.hodometro_atual - MIN(os.hodometro_abertura))
-                   / COUNT(os.id_os), 2)
+        WHEN r.intervalos_medidos > 0
+            THEN ROUND(r.mtbf_intervalos_km, 2)
+        WHEN r.falhas = 1
+             AND a.hodometro_atual - r.hodometro_ultima_falha > 0
+            THEN ROUND(a.hodometro_atual - r.hodometro_ultima_falha, 2)
+        ELSE NULL
     END AS mtbf_km,
     CASE
-        WHEN COUNT(os.id_os) = 0 THEN NULL
-        ELSE ROUND(AVG(os.horas_parado_oficina), 2)
+        WHEN r.intervalos_medidos > 0 THEN 'intervalos_entre_falhas'
+        WHEN r.falhas = 1
+             AND a.hodometro_atual - r.hodometro_ultima_falha > 0
+            THEN 'desde_unica_falha'
+        ELSE NULL
+    END AS mtbf_metodo,
+    CASE
+        WHEN r.falhas IS NULL THEN NULL
+        ELSE ROUND(r.mttr_horas, 2)
     END AS mttr_horas
 FROM manutencao.ativo_frota a
-LEFT JOIN manutencao.ordem_servico os
-       ON os.id_ativo = a.id_ativo
-      AND os.tipo_manutencao IN ('corretiva_interna', 'corretiva_externa')
-      AND os.status_os = 'concluida'
-      AND os.data_abertura >= now() - INTERVAL '30 days'
-      AND os.data_abertura <= now()
-GROUP BY a.id_ativo, a.codigo_ativo, a.placa, a.hodometro_atual;
+LEFT JOIN resumo r ON r.id_ativo = a.id_ativo;
 
 -- ---------------------------------------------------------------------
 -- 3. PMC (Preventive Maintenance Compliance) por ativo e geral.

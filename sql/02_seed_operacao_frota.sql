@@ -103,27 +103,27 @@ VALUES
 
 -- ---------------------------------------------------------------------
 -- 5. Cotacoes normalizadas: 3 fornecedores por orcamento.
---    CNPJs ficticios, apenas com formato valido.
+--    CNPJs ficticios, com digitos verificadores validos.
 -- ---------------------------------------------------------------------
 INSERT INTO manutencao.cotacao
     (id_orcamento, fornecedor, cnpj, data_cotacao, valor_unitario, prazo_dias)
 VALUES
     -- Orcamento 1: menor cotacao = 4.200 (aprovado 4.300, desvio de 100)
-    (1, 'Auto Pecas Rodovia',     '11.111.111/0001-11', CURRENT_DATE - 11, 4500.00, 2),
-    (1, 'Diesel Center Goiania',  '22.222.222/0001-22', CURRENT_DATE - 11, 4200.00, 1),
-    (1, 'Comercial Pecas Brasil', '33.333.333/0001-33', CURRENT_DATE - 10, 4350.00, 3),
+    (1, 'Auto Pecas Rodovia',     '11.111.111/0001-91', CURRENT_DATE - 11, 4500.00, 2),
+    (1, 'Diesel Center Goiania',  '22.222.222/0001-91', CURRENT_DATE - 11, 4200.00, 1),
+    (1, 'Comercial Pecas Brasil', '33.333.333/0001-91', CURRENT_DATE - 10, 4350.00, 3),
     -- Orcamento 2: menor cotacao = 120 (aprovado 120, conforme)
-    (2, 'Oficina Terceira Rota',  '44.444.444/0001-44', CURRENT_DATE - 11, 150.00, 0),
-    (2, 'Diesel Center Goiania',  '22.222.222/0001-22', CURRENT_DATE - 11, 120.00, 0),
-    (2, 'Centro Tecnico Diesel',  '55.555.555/0001-55', CURRENT_DATE - 10, 130.00, 1),
+    (2, 'Oficina Terceira Rota',  '44.444.444/0001-91', CURRENT_DATE - 11, 150.00, 0),
+    (2, 'Diesel Center Goiania',  '22.222.222/0001-91', CURRENT_DATE - 11, 120.00, 0),
+    (2, 'Centro Tecnico Diesel',  '55.555.555/0001-91', CURRENT_DATE - 10, 130.00, 1),
     -- Orcamento 3: menor cotacao = 420 (aprovado 450, desvio de 30 x 2)
-    (3, 'Auto Pecas Rodovia',     '11.111.111/0001-11', CURRENT_DATE - 6, 450.00, 1),
-    (3, 'Diesel Center Goiania',  '22.222.222/0001-22', CURRENT_DATE - 6, 420.00, 2),
-    (3, 'Comercial Pecas Brasil', '33.333.333/0001-33', CURRENT_DATE - 5, 460.00, 1),
+    (3, 'Auto Pecas Rodovia',     '11.111.111/0001-91', CURRENT_DATE - 6, 450.00, 1),
+    (3, 'Diesel Center Goiania',  '22.222.222/0001-91', CURRENT_DATE - 6, 420.00, 2),
+    (3, 'Comercial Pecas Brasil', '33.333.333/0001-91', CURRENT_DATE - 5, 460.00, 1),
     -- Orcamento 4: menor cotacao = 175 (aprovado 175, conforme)
-    (4, 'Auto Pecas Rodovia',     '11.111.111/0001-11', CURRENT_DATE - 4, 195.00, 1),
-    (4, 'Diesel Center Goiania',  '22.222.222/0001-22', CURRENT_DATE - 4, 180.00, 2),
-    (4, 'Comercial Pecas Brasil', '33.333.333/0001-33', CURRENT_DATE - 3, 175.00, 1);
+    (4, 'Auto Pecas Rodovia',     '11.111.111/0001-91', CURRENT_DATE - 4, 195.00, 1),
+    (4, 'Diesel Center Goiania',  '22.222.222/0001-91', CURRENT_DATE - 4, 180.00, 2),
+    (4, 'Comercial Pecas Brasil', '33.333.333/0001-91', CURRENT_DATE - 3, 175.00, 1);
 
 -- ---------------------------------------------------------------------
 -- 6. Execucoes preventivas (base do PMC)
